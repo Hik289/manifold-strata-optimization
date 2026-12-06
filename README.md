@@ -12,13 +12,13 @@
 </p>
 
 <p>
-  <a href="#overview"><b>Overview</b></a> ·
-  <a href="#method"><b>Method</b></a> ·
-  <a href="#theory-at-a-glance"><b>Theory</b></a> ·
-  <a href="#results"><b>Results</b></a> ·
-  <a href="#getting-started"><b>Getting Started</b></a> ·
-  <a href="#reproducing-the-paper"><b>Reproduction</b></a> ·
-  <a href="#citation"><b>Citation</b></a>
+  <a href="#-overview"><b>Overview</b></a> &nbsp;·&nbsp;
+  <a href="#-method"><b>Method</b></a> &nbsp;·&nbsp;
+  <a href="#-theory-at-a-glance"><b>Theory</b></a> &nbsp;·&nbsp;
+  <a href="#-results"><b>Results</b></a> &nbsp;·&nbsp;
+  <a href="#-getting-started"><b>Getting Started</b></a> &nbsp;·&nbsp;
+  <a href="#-reproducing-the-paper"><b>Reproduction</b></a> &nbsp;·&nbsp;
+  <a href="#-citation"><b>Citation</b></a>
 </p>
 
 <sub><b>English</b> · <a href="docs/README.zh-CN.md">简体中文</a></sub>
@@ -34,7 +34,7 @@
 </p>
 <p align="center"><sub><b>Figure 1.</b> One STRATA iteration for a weight matrix with K = 3 nested blocks. <i>Top:</i> at every step, each block runs Adam on its projection of the gradient and the residual takes a normalized step. <i>Bottom:</i> the sketches are updated at every step; every τ steps the flag takes one Riemannian ascent step and the first moments rotate with it.</sub></p>
 
-## Overview
+## 📖 Overview
 
 Adaptive optimizers such as AdamW store two moments for every parameter, so their state alone is twice the size of the model. Low-rank methods compress this state into **one** gradient subspace estimated at **one** timescale. When the gradient geometry drifts, this forces a compromise: a long memory suppresses noise but lags behind the drift, whereas a short memory follows the drift but amplifies noise. No single memory can serve directions that drift at different rates.
 
@@ -51,7 +51,7 @@ Adaptive optimizers such as AdamW store two moments for every parameter, so thei
 - **[2026-12-05]** README, figures, and tables updated to the current version of the paper, *STRATA: Nested Multi-Timescale Subspaces for Memory-Efficient Adaptive Optimization*.
 - **[2026-11-05]** First release of the optimizer, the baselines, the training scripts, and the numerical checks.
 
-## Why Multiple Timescales?
+## 💡 Why Multiple Timescales?
 
 Projection methods estimate the gradient covariance with an exponential moving average of memory $`\rho=1-h`$, which averages about $`1/h`$ recent gradients. Its error is dominated by a noise term that grows with $`h`$ and a drift term that shrinks with it:
 
@@ -68,7 +68,7 @@ where $`v\iota`$ measures the gradient noise and $`\nu`$ is the drift of the cov
 </p>
 <p align="center"><sub><b>Figure 2.</b> Leading covariance error √(vιh) + ν/h versus the averaging rate h = 1 − ρ, relative to its minimum, for slow, medium, and fast drift. The three optima are the memories ρ = 0.999, 0.98, and 0.9 that STRATA uses.</sub></p>
 
-## Method
+## 🧩 Method
 
 For a weight matrix whose gradient is $`G_t\in\mathbb R^{m\times d}`$ with $`d\le m`$, STRATA fixes ranks $`r_1\lt\cdots\lt r_K=R`$ and memories $`\rho_1\gt\cdots\gt\rho_K`$, and splits an orthonormal basis $`U=[U^{[1]},\dots,U^{[K]}]\in\mathbb R^{d\times R}`$ into blocks. The prefix projectors $`P_k=\sum_{j\le k}U^{[j]}U^{[j]\top}`$ span the nested subspaces $`\operatorname{range}P_1\subset\cdots\subset\operatorname{range}P_K`$. This chain does not change under rotations within a block, so the state lives on a flag manifold; $`K=1`$ recovers the Grassmannian of single-subspace methods.
 
@@ -103,7 +103,7 @@ W_{t+1}=(1-\eta_t\lambda)\,W_t-\eta_t D_t .
 
 **Memory.** For a $`d\times m`$ matrix with $`d\le m`$, STRATA stores $`2mR+dR+2d\sum_k s_k`$ numbers for the moments, the flag, and the sketches with their probes, where $`s_k=\min(d,r_k+p)`$, compared with $`2md`$ for AdamW. With ranks $`(16,32,64)`$ and $`p=8`$, the ratio is $`0.10`$ for a $`4096\times1024`$ matrix but $`1.81`$ for a $`128\times128`$ matrix, so all results report the state measured from checkpoints.
 
-## Theory at a Glance
+## 📐 Theory at a Glance
 
 The analysis goes from gradient covariances to the flag, from the flag to the adaptive state, and from the state to optimization and generalization. Numbers refer to the paper, whose Appendix B contains every statement and proof.
 
@@ -118,7 +118,7 @@ The analysis goes from gradient covariances to the flag, from the flag to the ad
 | **Full-state stability** | Replace-one stability couples the parameters, the flag, the sketches, and both moments, and the generalization gap is $`O(1/n)`$ whenever the coupled recursion contracts. | Thm 4.18 |
 | **Flag-aligned PAC-Bayes** | Each block contributes the logarithm of its own average curvature to the complexity, so splitting a block with unequal curvatures strictly lowers it. | Thm 4.21 |
 
-## Results
+## 📊 Results
 
 We compare STRATA with AdamW, GaLore, **Single-Grassmann** (STRATA with $`K=1`$ at the same maximum rank, which isolates the nested multi-timescale state), and **Independent-Grassmann** (the same three memories without nesting at the same total rank, which isolates nesting). Every run trains for 1000 epochs, and all methods get the same number of candidate settings. We select the configuration by its validation metric averaged over the last 100 epochs and report its test metric over the same window. STRATA uses ranks $`(R/4,R/2,R)`$ with $`R=32`$ on the drifting tasks and $`R=64`$ elsewhere, and memories $`\rho=(0.999,0.98,0.9)`$ on every task.
 
@@ -194,7 +194,7 @@ Figure 5 removes or alters one component of STRATA at a time on PubMed with Grap
 
 STRATA stores three sketches and thus more state than the same-rank single subspace. Raising the single-subspace rank from 64 to 82 to match the stored state does not close the gap: with the same search over learning rate and flag step, STRATA remains more accurate, so its advantage is not an artifact of extra memory.
 
-## Getting Started
+## 🚀 Getting Started
 
 ### Installation
 
@@ -262,7 +262,7 @@ A weight matrix uses the nested state when its smaller side exceeds the largest 
 
 Pass these values explicitly, since some constructor defaults differ, for example `rhos=(0.999, 0.99, 0.9)` and `tau=25`. The [algorithm guide](docs/algorithm.md) gives the exact order of operations.
 
-## Reproducing the Paper
+## 🧪 Reproducing the Paper
 
 Every table and figure above comes from one trainer in [`experiments/revision/`](experiments/revision), except Figure 2, which plots the analytic bound:
 
@@ -288,7 +288,7 @@ python revision/train_graph_extra.py --dataset PubMed --model sage \
 
 The methods are `strata`, `single`, `independent`, `adamw`, and `galore`. The ablations are `same_rho`, `reverse_rho`, `equal_a`, `no_residual`, `random_flag`, `no_transport`, `frozen_after_warmup`, `heterogeneous_memory`, `periodic_svd`, and `least_squares_transport`. A comparison runs every candidate setting of every method and selects on validation only; [`configs/experiments.json`](configs/experiments.json) lists the candidates, and [`configs/README.md`](configs/README.md) runs them as a queue. The [experiment guide](docs/EXPERIMENTS.md) covers data preparation for every task, and the [reproducibility guide](docs/REPRODUCIBILITY.md) describes the selection protocol and the reference environment.
 
-## Repository Structure
+## 📁 Repository Structure
 
 ```text
 manifold-strata-optimization/
@@ -307,7 +307,7 @@ manifold-strata-optimization/
 └── tools/                   release checks and queue setup
 ```
 
-## Citation
+## 📝 Citation
 
 If you find STRATA useful, please cite:
 
@@ -320,6 +320,6 @@ If you find STRATA useful, please cite:
 }
 ```
 
-## License
+## 📜 License
 
 STRATA is released under the [MIT License](LICENSE). The Muon baseline in `experiments/revision/vendor/` is an unchanged copy of [KellerJordan/Muon](https://github.com/KellerJordan/Muon) under its own MIT license ([third-party notices](THIRD_PARTY_NOTICES.md)). Datasets are not included and remain subject to their providers' terms.
