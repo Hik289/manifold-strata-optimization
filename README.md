@@ -36,17 +36,18 @@
 
 ## Overview
 
-Adaptive optimizers such as AdamW store two moments for every parameter, so their state alone is twice the size of the model. Low-rank methods compress this state into **one** gradient subspace estimated at **one** timescale. When the gradient geometry drifts, this creates a dilemma: a long memory suppresses noise but lags behind the drift, whereas a short memory follows the drift but amplifies noise. No single memory can serve directions that drift at different rates.
+Adaptive optimizers such as AdamW store two moments for every parameter, so their state alone is twice the size of the model. Low-rank methods compress this state into **one** gradient subspace estimated at **one** timescale. When the gradient geometry drifts, this forces a compromise: a long memory suppresses noise but lags behind the drift, whereas a short memory follows the drift but amplifies noise. No single memory can serve directions that drift at different rates.
 
-**STRATA** stores the optimizer state on a *flag*, a chain of nested subspaces $`\mathcal U_1\subset\mathcal U_2\subset\cdots\subset\mathcal U_K`$ whose inner core follows the longest gradient memory and whose outer layers follow progressively shorter ones. One rank budget thus holds a stable core and a responsive periphery. STRATA refreshes the flag by Riemannian ascent on a multi-timescale energy and carries the Adam moments across refreshes by Procrustes transport; the weights themselves stay full-rank and unconstrained.
+**STRATA** stores the optimizer state on a *flag*, a chain of nested subspaces $`\mathcal U_1\subset\mathcal U_2\subset\cdots\subset\mathcal U_K`$ whose inner core follows the longest gradient memory and whose outer layers follow progressively shorter ones. One rank budget thus holds a stable core and responsive outer layers. STRATA refreshes the flag by Riemannian ascent on a multi-timescale energy and carries the Adam moments across refreshes by Procrustes transport; the weights stay full-rank and unconstrained.
 
 - **Drop-in optimizer.** `STRATAAdamW` follows the `torch.optim` interface. Weight matrices and convolution kernels keep a nested low-rank state, and all other tensors use AdamW.
-- **Theory for the whole pipeline.** Optimal flags assign directions to timescales, flag tracking has sharp noise and drift gains, and convergence, stability, and PAC-Bayes guarantees hold for the full, evolving optimizer state.
+- **Theory for every stage of STRATA.** Optimal flags assign directions to timescales, flag tracking has sharp noise and drift gains, and convergence, stability, and PAC-Bayes guarantees hold for the full, evolving optimizer state.
 - **Gains under drift.** With equal search budgets, STRATA beats a same-rank single subspace and a non-nested multi-timescale variant on all seven drifting and continual tasks, and attains the lowest ETTh2 error of all five optimizers with 37% of AdamW's optimizer state.
 - **Tested implementation.** Thirteen numerical checks, from orthonormality and nesting to gauge invariance and the reduction to a single subspace, run on every push.
 
 ## 🔥 News
 
+- **[2026-12-06]** README wording updated to the latest revision of the paper.
 - **[2026-12-05]** README, figures, and tables updated to the current version of the paper, *STRATA: Nested Multi-Timescale Subspaces for Memory-Efficient Adaptive Optimization*.
 - **[2026-11-05]** First release of the optimizer, the baselines, the training scripts, and the numerical checks.
 
@@ -60,7 +61,7 @@ f_\nu(h)=\underbrace{\sqrt{v\iota\,h}}_{\text{noise}}+\underbrace{\frac{\nu}{h}}
 h_\nu=\operatorname*{arg\,min}_{h\gt 0}f_\nu(h)=\Big(\frac{4\nu^{2}}{v\iota}\Big)^{1/3},
 ```
 
-where $`v\iota`$ measures the gradient noise and $`\nu`$ the drift of the covariance per step. The optimal rate grows with the drift, so every drift rate calls for its own memory, and a memory tuned to one rate is several times worse than optimal for another (Figure 2). For drift rates $`10^3`$ apart, every single memory is at least $`2.5\times`$ worse than optimal for one of them. STRATA therefore gives each timescale its own memory and nests the resulting subspaces.
+where $`v\iota`$ measures the gradient noise and $`\nu`$ is the drift of the covariance per step. The optimal rate grows with the drift, so each drift rate calls for its own memory, and a memory tuned to one rate is several times worse than optimal for another (Figure 2). For drift rates $`10^3`$ apart, every single memory is at least $`2.5\times`$ worse than optimal for one of them. STRATA therefore gives each timescale its own memory and nests the resulting subspaces.
 
 <p align="center">
   <img src="docs/assets/memory_drift.png" width="62%" alt="Covariance error relative to its minimum versus the averaging rate h on a log scale, for slow, medium, and fast drift; the three curves have their minima at rho = 0.999, 0.98, and 0.9.">
@@ -100,11 +101,11 @@ D_t=\sum_{k=1}^{K}a_k\,\frac{\widehat M_k}{\sqrt{\widehat V_k}+\epsilon}\,U^{[k]
 W_{t+1}=(1-\eta_t\lambda)\,W_t-\eta_t D_t .
 ```
 
-**Memory.** For a $`d\times m`$ matrix with $`d\le m`$, STRATA stores $`2mR+dR+2d\sum_k s_k`$ numbers for the moments, the flag, and the sketches with their probes, where $`s_k=\min(d,r_k+p)`$, against $`2md`$ for AdamW. With ranks $`(16,32,64)`$ and $`p=8`$, the ratio is $`0.10`$ for a $`4096\times1024`$ matrix but $`1.81`$ for a $`128\times128`$ matrix, so all results report the state measured from checkpoints.
+**Memory.** For a $`d\times m`$ matrix with $`d\le m`$, STRATA stores $`2mR+dR+2d\sum_k s_k`$ numbers for the moments, the flag, and the sketches with their probes, where $`s_k=\min(d,r_k+p)`$, compared with $`2md`$ for AdamW. With ranks $`(16,32,64)`$ and $`p=8`$, the ratio is $`0.10`$ for a $`4096\times1024`$ matrix but $`1.81`$ for a $`128\times128`$ matrix, so all results report the state measured from checkpoints.
 
 ## Theory at a Glance
 
-The analysis follows the chain from gradient covariances to the flag, from the flag to the adaptive state, and from the state to optimization and generalization. Numbers refer to the paper, whose Appendix B contains every statement and proof.
+The analysis goes from gradient covariances to the flag, from the flag to the adaptive state, and from the state to optimization and generalization. Numbers refer to the paper, whose Appendix B contains every statement and proof.
 
 | Result | What it says | Paper |
 | :-- | :-- | :-: |
@@ -115,11 +116,11 @@ The analysis follows the chain from gradient covariances to the flag, from the f
 | **Flag tracking** | Each refresh contracts the tracking error by $`q\lt 1`$, and drift and noise enter with the sharp gains $`1/(1-q)`$ and $`\xi^2/(1-q^2)`$. | Thm 4.11 |
 | **Convergence** | Nonconvex stationarity and PL rates hold for the evolving adaptive state, including the current-gradient normalizer that STRATA implements. | Thms 4.15, 4.17 |
 | **Full-state stability** | Replace-one stability couples the parameters, the flag, the sketches, and both moments, and the generalization gap is $`O(1/n)`$ whenever the coupled recursion contracts. | Thm 4.18 |
-| **Flag-aligned PAC-Bayes** | The complexity charges each block the logarithm of its own average curvature, so splitting a block with unequal curvatures strictly lowers it. | Thm 4.21 |
+| **Flag-aligned PAC-Bayes** | Each block contributes the logarithm of its own average curvature to the complexity, so splitting a block with unequal curvatures strictly lowers it. | Thm 4.21 |
 
 ## Results
 
-We compare STRATA with AdamW, GaLore, **Single-Grassmann** (STRATA with $`K=1`$ at the same maximum rank, which isolates the nested multi-timescale state), and **Independent-Grassmann** (the same three memories without nesting at the same total rank, which isolates nesting). Every run trains for 1000 epochs, all methods receive the same number of candidate settings, validation metrics averaged over the last 100 epochs select the configuration, and we report its test metric over the same window. STRATA uses ranks $`(R/4,R/2,R)`$ with $`R=32`$ on the drifting tasks and $`R=64`$ elsewhere, and memories $`\rho=(0.999,0.98,0.9)`$ on every task.
+We compare STRATA with AdamW, GaLore, **Single-Grassmann** (STRATA with $`K=1`$ at the same maximum rank, which isolates the nested multi-timescale state), and **Independent-Grassmann** (the same three memories without nesting at the same total rank, which isolates nesting). Every run trains for 1000 epochs, and all methods get the same number of candidate settings. We select the configuration by its validation metric averaged over the last 100 epochs and report its test metric over the same window. STRATA uses ranks $`(R/4,R/2,R)`$ with $`R=32`$ on the drifting tasks and $`R=64`$ elsewhere, and memories $`\rho=(0.999,0.98,0.9)`$ on every task.
 
 ### Nesting under drift
 
@@ -150,14 +151,14 @@ We compare STRATA with AdamW, GaLore, **Single-Grassmann** (STRATA with $`K=1`$ 
   </tbody>
 </table>
 
-On every drifting and continual task, STRATA reaches a lower test error than both the same-rank single subspace and the non-nested Independent variant (Table 1, Figure 3). A single subspace serves every direction with one memory, which lags behind fast directions or is noisy on slow ones. Independent has all three memories, yet improves on the single subspace on only three of the seven tasks: each of its subspaces re-estimates the leading directions, so the short-memory ones repeat the core with more noise, whereas the outer blocks of a flag are orthogonal to the core and add new directions. The gain thus comes from nesting itself rather than from the extra memories.
+On every drifting and continual task, STRATA reaches a lower test error than both the same-rank single subspace and the non-nested Independent variant (Table 1, Figure 3). A single subspace serves every direction with one memory, which either lags behind fast directions or is noisy on slow ones. Independent has all three memories but improves on the single subspace on only three of the seven tasks. Each of its subspaces re-estimates the leading directions, so the short-memory subspaces repeat the core with more noise, whereas the outer blocks of a flag are orthogonal to the core and add new directions. The gain therefore comes from nesting rather than from the extra memories.
 
 <p align="center">
   <img src="docs/assets/nesting.png" width="62%" alt="Dot plot of the test error of STRATA and Independent divided by that of Single-Grassmann on seven tasks; STRATA lies below one on all seven, Independent on three.">
 </p>
 <p align="center"><sub><b>Figure 3.</b> Test error of STRATA and Independent divided by that of the same-rank Single-Grassmann (error rate for classification); values below one favor the method.</sub></p>
 
-On ETTh2, STRATA attains the lowest test error of all five optimizers, 20% below full-state AdamW and also below GaLore, with 37% of AdamW's optimizer state (Figure 4c). AdamW fits the training period best, but every test error rises after an early minimum, and STRATA's rises the least (Figure 4a, b), consistent with a core that averages the gradient geometry over about a thousand steps. On both MovieLens data sets, nesting lowers the error of the single subspace by about 4% with at most a third of AdamW's state. On gas-sensor drift, STRATA is second only to GaLore with fine-tuning and matches AdamW with replay at about half of its state. On Rotated MNIST, replay raises its gain over the single subspace from 0.55 to 1.41 points: mixing old and new rotations in every minibatch makes their directions drift at different rates, the regime in which a single memory must fail.
+On ETTh2, STRATA attains the lowest test error of all five optimizers, 20% below full-state AdamW and also below GaLore, while storing 37% of AdamW's optimizer state (Figure 4c). AdamW fits the training period best, but every test error rises after an early minimum, and STRATA's rises least (Figure 4a, b). This is consistent with a core that averages the gradient geometry over about a thousand steps. On both MovieLens data sets, nesting lowers the error of the single subspace by about 4% with at most a third of AdamW's state. On gas-sensor drift, STRATA is second only to GaLore under fine-tuning and matches AdamW under replay with about half of its state. On Rotated MNIST, replay raises STRATA's gain over the single subspace from 0.55 to 1.41 points. Mixing old and new rotations in every minibatch makes their directions drift at different rates, and one memory cannot serve both.
 
 <p align="center">
   <img src="docs/assets/etth2_curves.png" width="100%" alt="Three panels on ETTh2: training MSE and test MSE over 1000 epochs for STRATA, Single-Grassmann, Independent, GaLore, and AdamW, and the reported test MSE against optimizer state relative to AdamW, where STRATA has the lowest error at 0.37 of AdamW's state.">
@@ -166,7 +167,7 @@ On ETTh2, STRATA attains the lowest test error of all five optimizers, 20% below
 
 ### Beyond drift
 
-Nesting also helps on static benchmarks. STRATA improves on the same-rank single subspace in all five settings, by up to 3.7 points on PubMed with GraphSAGE, and on full-state AdamW on the three citation-graph settings, while storing 38–78% of AdamW's optimizer state. On the red Wine Quality MLP, it is the most accurate of all five methods. Even without data drift, the gradient covariance moves with the parameters, so directions settle at different times and the flag keeps the settled ones in its long-memory core.
+Nesting also helps on static benchmarks. STRATA improves on the same-rank single subspace in all five settings, by up to 3.7 points on PubMed with GraphSAGE, and on full-state AdamW for the three citation-graph settings, while storing 38–78% of AdamW's optimizer state. On the red Wine Quality MLP, it is the most accurate of all five methods. Even without data drift, the gradient covariance moves with the parameters, so directions settle at different times, and the flag keeps the settled ones in its long-memory core.
 
 <p align="center"><sub><b>Table 2.</b> Test accuracy (%) on static benchmarks at rank 64. State: optimizer state of STRATA relative to AdamW. The paper lists all five methods.</sub></p>
 
@@ -184,14 +185,14 @@ Nesting also helps on static benchmarks. STRATA improves on the same-rank single
 
 ### What makes nesting work
 
-Figure 5 removes or alters one component of STRATA at a time on PubMed with GraphSAGE, where STRATA improves on both the single subspace and AdamW. All ten interventions lower test accuracy. The three most harmful ones touch three different components: freezing the flag, dropping moment transport, and reversing the memories each cost 3.7–4.0 points, because the flag must move, the moments must follow it, and the core must keep the longest memory, as the analysis prescribes.
+Figure 5 removes or alters one component of STRATA at a time on PubMed with GraphSAGE, where STRATA improves on both the single subspace and AdamW. Each of the ten interventions lowers test accuracy. The three most harmful ones touch three different components: freezing the flag, dropping moment transport, and reversing the memories each cost 3.7–4.0 points. Hence the flag must move, the moments must follow it, and the core must keep the longest memory, as the analysis predicts.
 
 <p align="center">
   <img src="docs/assets/ablation.png" width="62%" alt="Horizontal bar chart of the change in test accuracy for ten ablations of STRATA on PubMed with GraphSAGE, colored by the component they change (flag refresh, moment transport, memories, update weights); all changes are negative, from -0.44 points for equal block weights to -3.98 points for a flag frozen after warm-up.">
 </p>
 <p align="center"><sub><b>Figure 5.</b> Change in test accuracy on PubMed with GraphSAGE when one component of STRATA is removed or altered; colors mark the component.</sub></p>
 
-STRATA stores three sketches and hence more state than the same-rank single subspace. Raising the single-subspace rank from 64 to 82 to match the stored state does not close the gap: with the same search over learning rate and flag step, STRATA remains more accurate, so its advantage is not an artifact of extra memory.
+STRATA stores three sketches and thus more state than the same-rank single subspace. Raising the single-subspace rank from 64 to 82 to match the stored state does not close the gap: with the same search over learning rate and flag step, STRATA remains more accurate, so its advantage is not an artifact of extra memory.
 
 ## Getting Started
 
