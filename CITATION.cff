@@ -1,6 +1,6 @@
 cff-version: 1.2.0
 message: "If you use STRATA, please cite this repository."
-title: "STRATA: Flag-Manifold Optimizer State"
+title: "STRATA: Nested Multi-Timescale Subspaces for Memory-Efficient Adaptive Optimization"
 authors:
   - name: "STRATA contributors"
 version: 0.1.0
