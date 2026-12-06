@@ -59,18 +59,6 @@ These checks confirm software behavior; they are not new benchmark results.
 GitHub Actions runs the repository checks, numerical suite and small example
 with Python 3.11.
 
-## Building the paper
-
-Install TeX Live and latexmk, then run from the repository root:
-
-```bash
-latexmk -pdf -interaction=nonstopmode -halt-on-error -cd paper/main.tex
-```
-
-The repository includes LaTeX source and PNG figures. Generated PDFs stay
-local and are ignored by Git. The paper uses the ICML 2026 style files, with
-their original notices preserved.
-
 ## Data, logs and memory measurements
 
 Download or generate datasets with the preparation scripts described in the

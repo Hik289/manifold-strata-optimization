@@ -303,8 +303,7 @@ manifold-strata-optimization/
 ├── data/scripts/            data checks and gradient measurements
 ├── figures/                 figure-generation scripts
 ├── results/                 saved results of completed runs
-├── tools/                   release checks and queue setup
-└── paper/                   LaTeX source of an earlier version of the paper
+└── tools/                   release checks and queue setup
 ```
 
 ## Citation

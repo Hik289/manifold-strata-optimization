@@ -3,9 +3,8 @@
 This guide explains the current implementation in
 [`strata_adamw.py`](../experiments/strata_pkg/strata_adamw.py) and
 [`geometry.py`](../experiments/strata_pkg/geometry.py). The
-[API guide](API.md) lists the options. The paper source contains the full
-[convergence](../paper/sections/theory/05_convergence.tex) and
-[generalization](../paper/sections/theory/06_generalization.tex) analyses.
+[API guide](API.md) lists the options. Appendix B of the paper contains the
+full convergence and generalization analyses.
 
 ## 1. The basic idea
 
@@ -241,8 +240,8 @@ $$
 while keeping $c_{M,k}$ unchanged. Thus the gradient average keeps its history,
 and the squared-gradient average starts again in the updated coordinates.
 Separate bias-correction counts are necessary because only one average resets.
-The paper's [adaptive-state analysis](../paper/sections/theory/04_adaptive_state.tex)
-examines the errors caused by changing bases and transferring stored state.
+The adaptive-state analysis of the paper (Appendix B.4) examines the errors
+caused by changing bases and transferring stored state.
 
 ## 9. Parameters that use dense AdamW
 
@@ -256,16 +255,16 @@ Each parameter with no gradient is skipped for that optimizer step.
 
 ## 10. Reading the theory and checking the implementation
 
-The full proofs remain in the paper source. These files provide the relevant
-starting points:
+The full proofs are in Appendix B of the paper. These sections provide the
+relevant starting points:
 
-| Question | Paper source |
+| Question | Paper |
 | --- | --- |
-| What geometry does the basis update use? | [Flag geometry](../paper/sections/theory/01_geometry.tex) |
-| How do covariance estimates and changing data affect the subspaces? | [Statistics and tracking](../paper/sections/theory/03_statistics_tracking.tex) |
-| How does changing the basis affect Adam state? | [Adaptive state](../paper/sections/theory/04_adaptive_state.tex) |
-| Under what assumptions do the updates converge? | [Convergence](../paper/sections/theory/05_convergence.tex), [implemented Adam dynamics](../paper/sections/theory/09_actual_adam_dynamics.tex) |
-| How does the analysis bound generalization error? | [Stability](../paper/sections/theory/06_generalization.tex), [PAC-Bayes bounds](../paper/sections/theory/08_pac_bayes.tex), [direction-dependent bounds](../paper/sections/theory/10_directional_generalization.tex) |
+| What geometry does the basis update use? | Flag geometry (Appendices B.1 and B.2) |
+| How do covariance estimates and changing data affect the subspaces? | Statistics and tracking (Appendix B.3) |
+| How does changing the basis affect Adam state? | Adaptive state (Appendix B.4) |
+| Under what assumptions do the updates converge? | Convergence (Appendices B.5 and B.6), implemented Adam dynamics (Appendix B.7) |
+| How does the analysis bound generalization error? | Stability (Appendix B.8), PAC-Bayes bounds (Appendix B.11), direction-dependent bounds (Appendix B.12) |
 
 Each theorem states its assumptions. The bounds do not imply that STRATA
 outperforms every baseline on every task; empirical comparisons use the

@@ -1,7 +1,7 @@
 # Saved experiment results
 
-These files match the paper source as of **2026-11-05 04:08 UTC**. They are a
-fixed record of that version, not a live training dashboard.
+These files are a snapshot of the completed runs as of **2026-11-05 04:08 UTC**.
+They are a fixed record of that version, not a live training dashboard.
 
 | File | Contents |
 | --- | --- |

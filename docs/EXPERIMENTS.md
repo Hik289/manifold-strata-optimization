@@ -112,7 +112,7 @@ validation images. The original validation set becomes the test set; a fixed
 hash rule takes internal validation examples from the training set.
 
 DomainNet and CORe50 preparation downloads and checks the public archives.
-These datasets are large. The paper source records the exact splits and
+These datasets are large. The preparation scripts fix the exact splits and
 image sizes used in the experiments.
 
 ## Language models — CUDA

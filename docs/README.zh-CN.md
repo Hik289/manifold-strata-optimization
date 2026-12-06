@@ -303,8 +303,7 @@ manifold-strata-optimization/
 ├── data/scripts/            数据检查与梯度测量
 ├── figures/                 绘图脚本
 ├── results/                 已完成运行的保存结果
-├── tools/                   发布检查与队列设置
-└── paper/                   论文较早版本的 LaTeX 源码
+└── tools/                   发布检查与队列设置
 ```
 
 ## 引用
