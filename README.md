@@ -47,7 +47,7 @@ Adaptive optimizers such as AdamW store two moments for every parameter, so thei
 
 ## 🔥 News
 
-- **[2026-12-05]** README and figures updated to the current version of the paper, *STRATA: Nested Multi-Timescale Subspaces for Memory-Efficient Adaptive Optimization*.
+- **[2026-12-05]** README, figures, and tables updated to the current version of the paper, *STRATA: Nested Multi-Timescale Subspaces for Memory-Efficient Adaptive Optimization*.
 - **[2026-11-05]** First release of the optimizer, the baselines, the training scripts, and the numerical checks.
 
 ## Why Multiple Timescales?
@@ -108,14 +108,14 @@ The analysis follows the chain from gradient covariances to the flag, from the f
 
 | Result | What it says | Paper |
 | :-- | :-- | :-: |
-| **Integral assignment** | For commuting covariances, optimal flags are exact assignments of eigendirections to timescales; under a common eigenvalue order, nesting loses nothing. | Thm 4.1 |
-| **Covariance error** | The error of every memory splits into a martingale fluctuation that shrinks with the memory and a lag that grows with it. | Thm 4.4 |
-| **Memory–drift tradeoff** | The leading error $`\sqrt{v\iota h}+\nu/h`$ is minimized at $`h_\nu=(4\nu^2/v\iota)^{1/3}`$, which grows with the drift. | Cor 4.5 |
-| **One memory is not enough** | For drift rates a factor $`r`$ apart, the best single memory is $`\mathsf m(r)`$ times worse than optimal for one of them, where $`\mathsf m`$ grows like $`r^{2/9}`$ and $`\mathsf m(10^3)\gt 2.5`$. | Prop 4.6 |
-| **Flag tracking** | Each refresh contracts the tracking error by $`q\lt 1`$, and drift and noise enter with the sharp gains $`1/(1-q)`$ and $`\xi^2/(1-q^2)`$. | Thm 4.9 |
-| **Convergence** | Nonconvex stationarity and PL rates hold for the evolving adaptive state, including the current-gradient normalizer that STRATA implements. | Thms 4.13–4.14 |
-| **Full-state stability** | Replace-one stability couples the parameters, the flag, the sketches, and both moments, and the generalization gap is $`O(1/n)`$ whenever the coupled recursion contracts. | Thm 4.15 |
-| **Flag-aligned PAC-Bayes** | The complexity charges each block the logarithm of its own average curvature, so splitting a block with unequal curvatures strictly lowers it. | Thm 4.17 |
+| **Integral assignment** | For commuting covariances, optimal flags are exact assignments of eigendirections to timescales; under a common eigenvalue order, nesting loses nothing. | Thm 4.2 |
+| **Covariance error** | The error of every memory splits into a martingale fluctuation that shrinks with the memory and a lag that grows with it. | Thm 4.6 |
+| **Memory–drift tradeoff** | The leading error $`\sqrt{v\iota h}+\nu/h`$ is minimized at $`h_\nu=(4\nu^2/v\iota)^{1/3}`$, which grows with the drift. | Cor 4.7 |
+| **One memory is not enough** | For drift rates a factor $`r`$ apart, the best single memory is $`\mathsf m(r)`$ times worse than optimal for one of them, where $`\mathsf m`$ grows like $`r^{2/9}`$ and $`\mathsf m(10^3)\gt 2.5`$. | Prop 4.8 |
+| **Flag tracking** | Each refresh contracts the tracking error by $`q\lt 1`$, and drift and noise enter with the sharp gains $`1/(1-q)`$ and $`\xi^2/(1-q^2)`$. | Thm 4.11 |
+| **Convergence** | Nonconvex stationarity and PL rates hold for the evolving adaptive state, including the current-gradient normalizer that STRATA implements. | Thms 4.15, 4.17 |
+| **Full-state stability** | Replace-one stability couples the parameters, the flag, the sketches, and both moments, and the generalization gap is $`O(1/n)`$ whenever the coupled recursion contracts. | Thm 4.18 |
+| **Flag-aligned PAC-Bayes** | The complexity charges each block the logarithm of its own average curvature, so splitting a block with unequal curvatures strictly lowers it. | Thm 4.21 |
 
 ## Results
 
@@ -123,7 +123,7 @@ We compare STRATA with AdamW, GaLore, **Single-Grassmann** (STRATA with $`K=1`$ 
 
 ### Nesting under drift
 
-<p align="center"><sub><b>Table 1.</b> Test metric averaged over the last 100 epochs (Acc: accuracy in %); best per row in <b>bold</b>, second best <ins>underlined</ins>. The Δ columns give the improvement of STRATA over Single-Grassmann (SG) and over Independent (Ind), relative for errors and in points for accuracies. State: optimizer state of STRATA relative to AdamW.</sub></p>
+<p align="center"><sub><b>Table 1.</b> Test metric averaged over the last 100 epochs (Acc: accuracy in %; ↓/↑: lower/higher is better); best per row in <b>bold</b>, second best <ins>underlined</ins>. Single-G and Indep.: the Single-Grassmann and Independent baselines. State: optimizer state of STRATA relative to AdamW.</sub></p>
 
 <table align="center">
   <thead>
@@ -134,64 +134,62 @@ We compare STRATA with AdamW, GaLore, **Single-Grassmann** (STRATA with $`K=1`$ 
       <th align="center">Indep.</th>
       <th align="center">AdamW</th>
       <th align="center">GaLore</th>
-      <th align="center">Δ<sub>SG</sub></th>
-      <th align="center">Δ<sub>Ind</sub></th>
       <th align="center">State</th>
     </tr>
   </thead>
   <tbody>
-    <tr><td colspan="9"><i>Drifting real data</i></td></tr>
-    <tr><td>ETTh2<br><sub>MSE ↓</sub></td><td align="center"><b>1.744</b></td><td align="center">2.380</td><td align="center">2.189</td><td align="center">2.169</td><td align="center"><ins>1.792</ins></td><td align="center">+26.7%</td><td align="center">+20.3%</td><td align="center">0.37×</td></tr>
-    <tr><td>MovieLens-100K<br><sub>RMSE ↓</sub></td><td align="center">0.969</td><td align="center">1.005</td><td align="center">1.018</td><td align="center"><b>0.933</b></td><td align="center"><ins>0.958</ins></td><td align="center">+3.6%</td><td align="center">+4.7%</td><td align="center">0.33×</td></tr>
-    <tr><td>MovieLens-1M<br><sub>RMSE ↓</sub></td><td align="center">1.051</td><td align="center">1.094</td><td align="center">1.081</td><td align="center"><ins>0.981</ins></td><td align="center"><b>0.917</b></td><td align="center">+4.0%</td><td align="center">+2.9%</td><td align="center">0.27×</td></tr>
-    <tr><td>Gas drift<br><sub>fine-tuning · Acc ↑</sub></td><td align="center"><ins>85.45</ins></td><td align="center">85.38</td><td align="center">80.66</td><td align="center">82.34</td><td align="center"><b>90.66</b></td><td align="center">+0.08</td><td align="center">+4.79</td><td align="center">0.55×</td></tr>
-    <tr><td>Gas drift<br><sub>replay · Acc ↑</sub></td><td align="center"><ins>96.51</ins></td><td align="center">96.41</td><td align="center">96.34</td><td align="center"><b>96.54</b></td><td align="center">96.23</td><td align="center">+0.10</td><td align="center">+0.16</td><td align="center">0.55×</td></tr>
-    <tr><td colspan="9"><i>Continual learning</i></td></tr>
-    <tr><td>Rotated MNIST<br><sub>fine-tuning · Acc ↑</sub></td><td align="center">57.66</td><td align="center">57.11</td><td align="center">57.28</td><td align="center"><b>62.19</b></td><td align="center"><ins>59.69</ins></td><td align="center">+0.55</td><td align="center">+0.38</td><td align="center">0.58×</td></tr>
-    <tr><td>Rotated MNIST<br><sub>replay · Acc ↑</sub></td><td align="center">88.58</td><td align="center">87.17</td><td align="center">87.14</td><td align="center"><b>90.72</b></td><td align="center"><ins>88.88</ins></td><td align="center">+1.41</td><td align="center">+1.44</td><td align="center">0.58×</td></tr>
+    <tr><td colspan="7"><i>Drifting real data</i></td></tr>
+    <tr><td>ETTh2<br><sub>MSE ↓</sub></td><td align="center"><b>1.744</b></td><td align="center">2.380</td><td align="center">2.189</td><td align="center">2.169</td><td align="center"><ins>1.792</ins></td><td align="center">0.37×</td></tr>
+    <tr><td>MovieLens-100K<br><sub>RMSE ↓</sub></td><td align="center">0.969</td><td align="center">1.005</td><td align="center">1.018</td><td align="center"><b>0.933</b></td><td align="center"><ins>0.958</ins></td><td align="center">0.33×</td></tr>
+    <tr><td>MovieLens-1M<br><sub>RMSE ↓</sub></td><td align="center">1.051</td><td align="center">1.094</td><td align="center">1.081</td><td align="center"><ins>0.981</ins></td><td align="center"><b>0.917</b></td><td align="center">0.27×</td></tr>
+    <tr><td>Gas drift<br><sub>fine-tuning · Acc ↑</sub></td><td align="center"><ins>85.45</ins></td><td align="center">85.38</td><td align="center">80.66</td><td align="center">82.34</td><td align="center"><b>90.66</b></td><td align="center">0.55×</td></tr>
+    <tr><td>Gas drift<br><sub>replay · Acc ↑</sub></td><td align="center"><ins>96.51</ins></td><td align="center">96.41</td><td align="center">96.34</td><td align="center"><b>96.54</b></td><td align="center">96.23</td><td align="center">0.55×</td></tr>
+    <tr><td colspan="7"><i>Continual learning</i></td></tr>
+    <tr><td>Rotated MNIST<br><sub>fine-tuning · Acc ↑</sub></td><td align="center">57.66</td><td align="center">57.11</td><td align="center">57.28</td><td align="center"><b>62.19</b></td><td align="center"><ins>59.69</ins></td><td align="center">0.58×</td></tr>
+    <tr><td>Rotated MNIST<br><sub>replay · Acc ↑</sub></td><td align="center">88.58</td><td align="center">87.17</td><td align="center">87.14</td><td align="center"><b>90.72</b></td><td align="center"><ins>88.88</ins></td><td align="center">0.58×</td></tr>
   </tbody>
 </table>
 
-On every drifting and continual task, STRATA reaches a lower test error than both the same-rank single subspace and the non-nested Independent variant (Table 1, Figure 3). Independent, which has the same three memories but no nesting, improves on the single subspace on only three of the seven tasks, so the gain comes from nesting itself rather than from the extra memories.
+On every drifting and continual task, STRATA reaches a lower test error than both the same-rank single subspace and the non-nested Independent variant (Table 1, Figure 3). A single subspace serves every direction with one memory, which lags behind fast directions or is noisy on slow ones. Independent has all three memories, yet improves on the single subspace on only three of the seven tasks: each of its subspaces re-estimates the leading directions, so the short-memory ones repeat the core with more noise, whereas the outer blocks of a flag are orthogonal to the core and add new directions. The gain thus comes from nesting itself rather than from the extra memories.
 
 <p align="center">
   <img src="docs/assets/nesting.png" width="62%" alt="Dot plot of the test error of STRATA and Independent divided by that of Single-Grassmann on seven tasks; STRATA lies below one on all seven, Independent on three.">
 </p>
 <p align="center"><sub><b>Figure 3.</b> Test error of STRATA and Independent divided by that of the same-rank Single-Grassmann (error rate for classification); values below one favor the method.</sub></p>
 
-On ETTh2, STRATA attains the lowest test error of all five optimizers, below full-state AdamW and GaLore, with about a third of AdamW's optimizer state. AdamW reaches by far the lowest training loss, but every method's test error rises after an early minimum as it fits the training period, and STRATA's rises the least (Figure 4). On both MovieLens data sets, nesting lowers the error of the single subspace with about a third of AdamW's state. On gas-sensor drift, STRATA is second only to GaLore with fine-tuning and matches AdamW with replay at about half of its state; on Rotated MNIST, its advantage over the single subspace grows with replay.
+On ETTh2, STRATA attains the lowest test error of all five optimizers, 20% below full-state AdamW and also below GaLore, with 37% of AdamW's optimizer state (Figure 4c). AdamW fits the training period best, but every test error rises after an early minimum, and STRATA's rises the least (Figure 4a, b), consistent with a core that averages the gradient geometry over about a thousand steps. On both MovieLens data sets, nesting lowers the error of the single subspace by about 4% with at most a third of AdamW's state. On gas-sensor drift, STRATA is second only to GaLore with fine-tuning and matches AdamW with replay at about half of its state. On Rotated MNIST, replay raises its gain over the single subspace from 0.55 to 1.41 points: mixing old and new rotations in every minibatch makes their directions drift at different rates, the regime in which a single memory must fail.
 
 <p align="center">
-  <img src="docs/assets/etth2_curves.png" width="100%" alt="Training, validation, and test MSE on ETTh2 over 1000 epochs for STRATA, Single-Grassmann, AdamW, GaLore, and Independent, on a log scale.">
+  <img src="docs/assets/etth2_curves.png" width="100%" alt="Three panels on ETTh2: training MSE and test MSE over 1000 epochs for STRATA, Single-Grassmann, Independent, GaLore, and AdamW, and the reported test MSE against optimizer state relative to AdamW, where STRATA has the lowest error at 0.37 of AdamW's state.">
 </p>
-<p align="center"><sub><b>Figure 4.</b> Training, validation, and test MSE (log scale) on ETTh2 for the configuration selected by each method.</sub></p>
+<p align="center"><sub><b>Figure 4.</b> ETTh2 forecasting. (a) Training and (b) test MSE of the configuration selected by each method (thick lines: 25-epoch moving average; shaded: reported window), and (c) reported test MSE versus optimizer state relative to AdamW.</sub></p>
 
 ### Beyond drift
 
-Nesting also helps on static benchmarks. STRATA improves on the same-rank single subspace in all five settings, by up to 3.7 points on PubMed with GraphSAGE, and on full-state AdamW on the three citation-graph settings, while storing 38–78% of AdamW's optimizer state. On the red Wine Quality MLP, it is the most accurate of all five methods.
+Nesting also helps on static benchmarks. STRATA improves on the same-rank single subspace in all five settings, by up to 3.7 points on PubMed with GraphSAGE, and on full-state AdamW on the three citation-graph settings, while storing 38–78% of AdamW's optimizer state. On the red Wine Quality MLP, it is the most accurate of all five methods. Even without data drift, the gradient covariance moves with the parameters, so directions settle at different times and the flag keeps the settled ones in its long-memory core.
 
-<p align="center"><sub><b>Table 2.</b> Test accuracy (%) on static benchmarks at rank 64 and optimizer state of STRATA relative to AdamW. The paper lists all five methods.</sub></p>
+<p align="center"><sub><b>Table 2.</b> Test accuracy (%) on static benchmarks at rank 64. State: optimizer state of STRATA relative to AdamW. The paper lists all five methods.</sub></p>
 
 <div align="center">
 
-| Setting | STRATA | Single-G | AdamW | Δ<sub>SG</sub> | State |
-| :-- | :-: | :-: | :-: | :-: | :-: |
-| CiteSeer, GraphSAGE | 55.75 | 53.98 | 55.30 | +1.77 | 0.38× |
-| PubMed, GCN | 71.74 | 71.21 | 70.45 | +0.53 | 0.78× |
-| PubMed, GraphSAGE | 71.62 | 67.90 | 69.06 | +3.72 | 0.58× |
-| Adult, MLP | 81.51 | 81.28 | 81.91 | +0.23 | 0.54× |
-| Wine (red), MLP | 71.50 | 69.70 | 71.49 | +1.80 | 0.47× |
+| Setting | STRATA | Single-G | AdamW | State |
+| :-- | :-: | :-: | :-: | :-: |
+| CiteSeer, GraphSAGE | 55.75 | 53.98 | 55.30 | 0.38× |
+| PubMed, GCN | 71.74 | 71.21 | 70.45 | 0.78× |
+| PubMed, GraphSAGE | 71.62 | 67.90 | 69.06 | 0.58× |
+| Adult, MLP | 81.51 | 81.28 | 81.91 | 0.54× |
+| Wine (red), MLP | 71.50 | 69.70 | 71.49 | 0.47× |
 
 </div>
 
 ### What makes nesting work
 
-Figure 5 removes or alters one component of STRATA at a time on PubMed with GraphSAGE, where STRATA improves on both the single subspace and AdamW. All ten interventions lower test accuracy. Freezing the flag, dropping moment transport, and reversing the memories so that the core follows the shortest one cost the most: the inner blocks must follow the longest memory, and the moments must move with the flag, as the analysis prescribes.
+Figure 5 removes or alters one component of STRATA at a time on PubMed with GraphSAGE, where STRATA improves on both the single subspace and AdamW. All ten interventions lower test accuracy. The three most harmful ones touch three different components: freezing the flag, dropping moment transport, and reversing the memories each cost 3.7–4.0 points, because the flag must move, the moments must follow it, and the core must keep the longest memory, as the analysis prescribes.
 
 <p align="center">
-  <img src="docs/assets/ablation.png" width="62%" alt="Horizontal bar chart of the change in test accuracy for ten ablations of STRATA on PubMed with GraphSAGE; all changes are negative, from -0.44 points for equal block weights to -3.98 points for a flag frozen after warm-up.">
+  <img src="docs/assets/ablation.png" width="62%" alt="Horizontal bar chart of the change in test accuracy for ten ablations of STRATA on PubMed with GraphSAGE, colored by the component they change (flag refresh, moment transport, memories, update weights); all changes are negative, from -0.44 points for equal block weights to -3.98 points for a flag frozen after warm-up.">
 </p>
-<p align="center"><sub><b>Figure 5.</b> Change in test accuracy on PubMed with GraphSAGE when one component of STRATA is removed or altered.</sub></p>
+<p align="center"><sub><b>Figure 5.</b> Change in test accuracy on PubMed with GraphSAGE when one component of STRATA is removed or altered; colors mark the component.</sub></p>
 
 STRATA stores three sketches and hence more state than the same-rank single subspace. Raising the single-subspace rank from 64 to 82 to match the stored state does not close the gap: with the same search over learning rate and flag step, STRATA remains more accurate, so its advantage is not an artifact of extra memory.
 

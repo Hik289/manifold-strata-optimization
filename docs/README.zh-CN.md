@@ -47,7 +47,7 @@ AdamW 等自适应优化器为每个参数保存两个动量，仅优化器状�
 
 ## 🔥 动态
 
-- **[2026-12-05]** README 和插图更新为论文当前版本 *STRATA: Nested Multi-Timescale Subspaces for Memory-Efficient Adaptive Optimization*。
+- **[2026-12-05]** README、插图和表格更新为论文当前版本 *STRATA: Nested Multi-Timescale Subspaces for Memory-Efficient Adaptive Optimization*。
 - **[2026-11-05]** 首次发布优化器、对比方法、训练脚本和数值检查。
 
 ## 为什么需要多个时间尺度
@@ -108,14 +108,14 @@ W_{t+1}=(1-\eta_t\lambda)\,W_t-\eta_t D_t .
 
 | 结果 | 内容 | 论文 |
 | :-- | :-- | :-: |
-| **整数分配** | 协方差可交换时，最优旗恰好把特征方向分配到各个时间尺度；特征值顺序一致时，嵌套不带来任何损失。 | 定理 4.1 |
-| **协方差误差** | 每个记忆的误差分为两部分：随记忆变长而减小的鞅波动，以及随记忆变长而增大的滞后。 | 定理 4.4 |
-| **记忆–漂移权衡** | 主误差 $`\sqrt{v\iota h}+\nu/h`$ 在 $`h_\nu=(4\nu^2/v\iota)^{1/3}`$ 处取到最小，最优速率随漂移增大。 | 推论 4.5 |
-| **单一记忆不够** | 两种漂移速率相差 $`r`$ 倍时，最好的单一记忆至少在其中一种速率上比最优差 $`\mathsf m(r)`$ 倍；$`\mathsf m`$ 按 $`r^{2/9}`$ 增长，且 $`\mathsf m(10^3)\gt 2.5`$。 | 命题 4.6 |
-| **旗跟踪** | 每次刷新把跟踪误差压缩到原来的 $`q\lt 1`$ 倍，漂移和噪声分别以紧的增益 $`1/(1-q)`$ 和 $`\xi^2/(1-q^2)`$ 进入。 | 定理 4.9 |
-| **收敛性** | 对不断演化的自适应状态，非凸驻点收敛率和 PL 收敛率都成立，也包括 STRATA 实际使用的、依赖当前梯度的归一化。 | 定理 4.13–4.14 |
-| **全状态稳定性** | 替换单个样本的稳定性分析同时追踪参数、旗、sketch 和两个动量；只要耦合递推是压缩的，泛化差距就是 $`O(1/n)`$。 | 定理 4.15 |
-| **旗对齐的 PAC-Bayes** | 复杂度按每块自身平均曲率的对数计入，因此把曲率不同的块拆开会严格降低复杂度。 | 定理 4.17 |
+| **整数分配** | 协方差可交换时，最优旗恰好把特征方向分配到各个时间尺度；特征值顺序一致时，嵌套不带来任何损失。 | 定理 4.2 |
+| **协方差误差** | 每个记忆的误差分为两部分：随记忆变长而减小的鞅波动，以及随记忆变长而增大的滞后。 | 定理 4.6 |
+| **记忆–漂移权衡** | 主误差 $`\sqrt{v\iota h}+\nu/h`$ 在 $`h_\nu=(4\nu^2/v\iota)^{1/3}`$ 处取到最小，最优速率随漂移增大。 | 推论 4.7 |
+| **单一记忆不够** | 两种漂移速率相差 $`r`$ 倍时，最好的单一记忆至少在其中一种速率上比最优差 $`\mathsf m(r)`$ 倍；$`\mathsf m`$ 按 $`r^{2/9}`$ 增长，且 $`\mathsf m(10^3)\gt 2.5`$。 | 命题 4.8 |
+| **旗跟踪** | 每次刷新把跟踪误差压缩到原来的 $`q\lt 1`$ 倍，漂移和噪声分别以紧的增益 $`1/(1-q)`$ 和 $`\xi^2/(1-q^2)`$ 进入。 | 定理 4.11 |
+| **收敛性** | 对不断演化的自适应状态，非凸驻点收敛率和 PL 收敛率都成立，也包括 STRATA 实际使用的、依赖当前梯度的归一化。 | 定理 4.15、4.17 |
+| **全状态稳定性** | 替换单个样本的稳定性分析同时追踪参数、旗、sketch 和两个动量；只要耦合递推是压缩的，泛化差距就是 $`O(1/n)`$。 | 定理 4.18 |
+| **旗对齐的 PAC-Bayes** | 复杂度按每块自身平均曲率的对数计入，因此把曲率不同的块拆开会严格降低复杂度。 | 定理 4.21 |
 
 ## 实验结果
 
@@ -123,7 +123,7 @@ W_{t+1}=(1-\eta_t\lambda)\,W_t-\eta_t D_t .
 
 ### 漂移下的嵌套
 
-<p align="center"><sub><b>表 1.</b> 最后 100 个 epoch 的测试指标均值（Acc 为准确率，单位 %）；每行最好的结果<b>加粗</b>，第二好的<ins>加下划线</ins>。Δ 列是 STRATA 相对 Single-Grassmann（SG）和 Independent（Ind）的提升，误差按相对比例计，准确率按百分点计。State 为 STRATA 的优化器状态与 AdamW 之比。</sub></p>
+<p align="center"><sub><b>表 1.</b> 最后 100 个 epoch 的测试指标均值（Acc 为准确率，单位 %；↓/↑ 表示越低/越高越好）；每行最好的结果<b>加粗</b>，第二好的<ins>加下划线</ins>。Single-G 和 Indep. 分别是 Single-Grassmann 和 Independent 两个基线。State 为 STRATA 的优化器状态与 AdamW 之比。</sub></p>
 
 <table align="center">
   <thead>
@@ -134,64 +134,62 @@ W_{t+1}=(1-\eta_t\lambda)\,W_t-\eta_t D_t .
       <th align="center">Indep.</th>
       <th align="center">AdamW</th>
       <th align="center">GaLore</th>
-      <th align="center">Δ<sub>SG</sub></th>
-      <th align="center">Δ<sub>Ind</sub></th>
       <th align="center">State</th>
     </tr>
   </thead>
   <tbody>
-    <tr><td colspan="9"><i>漂移的真实数据</i></td></tr>
-    <tr><td>ETTh2<br><sub>MSE ↓</sub></td><td align="center"><b>1.744</b></td><td align="center">2.380</td><td align="center">2.189</td><td align="center">2.169</td><td align="center"><ins>1.792</ins></td><td align="center">+26.7%</td><td align="center">+20.3%</td><td align="center">0.37×</td></tr>
-    <tr><td>MovieLens-100K<br><sub>RMSE ↓</sub></td><td align="center">0.969</td><td align="center">1.005</td><td align="center">1.018</td><td align="center"><b>0.933</b></td><td align="center"><ins>0.958</ins></td><td align="center">+3.6%</td><td align="center">+4.7%</td><td align="center">0.33×</td></tr>
-    <tr><td>MovieLens-1M<br><sub>RMSE ↓</sub></td><td align="center">1.051</td><td align="center">1.094</td><td align="center">1.081</td><td align="center"><ins>0.981</ins></td><td align="center"><b>0.917</b></td><td align="center">+4.0%</td><td align="center">+2.9%</td><td align="center">0.27×</td></tr>
-    <tr><td>Gas drift<br><sub>微调 · Acc ↑</sub></td><td align="center"><ins>85.45</ins></td><td align="center">85.38</td><td align="center">80.66</td><td align="center">82.34</td><td align="center"><b>90.66</b></td><td align="center">+0.08</td><td align="center">+4.79</td><td align="center">0.55×</td></tr>
-    <tr><td>Gas drift<br><sub>回放 · Acc ↑</sub></td><td align="center"><ins>96.51</ins></td><td align="center">96.41</td><td align="center">96.34</td><td align="center"><b>96.54</b></td><td align="center">96.23</td><td align="center">+0.10</td><td align="center">+0.16</td><td align="center">0.55×</td></tr>
-    <tr><td colspan="9"><i>持续学习</i></td></tr>
-    <tr><td>Rotated MNIST<br><sub>微调 · Acc ↑</sub></td><td align="center">57.66</td><td align="center">57.11</td><td align="center">57.28</td><td align="center"><b>62.19</b></td><td align="center"><ins>59.69</ins></td><td align="center">+0.55</td><td align="center">+0.38</td><td align="center">0.58×</td></tr>
-    <tr><td>Rotated MNIST<br><sub>回放 · Acc ↑</sub></td><td align="center">88.58</td><td align="center">87.17</td><td align="center">87.14</td><td align="center"><b>90.72</b></td><td align="center"><ins>88.88</ins></td><td align="center">+1.41</td><td align="center">+1.44</td><td align="center">0.58×</td></tr>
+    <tr><td colspan="7"><i>漂移的真实数据</i></td></tr>
+    <tr><td>ETTh2<br><sub>MSE ↓</sub></td><td align="center"><b>1.744</b></td><td align="center">2.380</td><td align="center">2.189</td><td align="center">2.169</td><td align="center"><ins>1.792</ins></td><td align="center">0.37×</td></tr>
+    <tr><td>MovieLens-100K<br><sub>RMSE ↓</sub></td><td align="center">0.969</td><td align="center">1.005</td><td align="center">1.018</td><td align="center"><b>0.933</b></td><td align="center"><ins>0.958</ins></td><td align="center">0.33×</td></tr>
+    <tr><td>MovieLens-1M<br><sub>RMSE ↓</sub></td><td align="center">1.051</td><td align="center">1.094</td><td align="center">1.081</td><td align="center"><ins>0.981</ins></td><td align="center"><b>0.917</b></td><td align="center">0.27×</td></tr>
+    <tr><td>Gas drift<br><sub>微调 · Acc ↑</sub></td><td align="center"><ins>85.45</ins></td><td align="center">85.38</td><td align="center">80.66</td><td align="center">82.34</td><td align="center"><b>90.66</b></td><td align="center">0.55×</td></tr>
+    <tr><td>Gas drift<br><sub>回放 · Acc ↑</sub></td><td align="center"><ins>96.51</ins></td><td align="center">96.41</td><td align="center">96.34</td><td align="center"><b>96.54</b></td><td align="center">96.23</td><td align="center">0.55×</td></tr>
+    <tr><td colspan="7"><i>持续学习</i></td></tr>
+    <tr><td>Rotated MNIST<br><sub>微调 · Acc ↑</sub></td><td align="center">57.66</td><td align="center">57.11</td><td align="center">57.28</td><td align="center"><b>62.19</b></td><td align="center"><ins>59.69</ins></td><td align="center">0.58×</td></tr>
+    <tr><td>Rotated MNIST<br><sub>回放 · Acc ↑</sub></td><td align="center">88.58</td><td align="center">87.17</td><td align="center">87.14</td><td align="center"><b>90.72</b></td><td align="center"><ins>88.88</ins></td><td align="center">0.58×</td></tr>
   </tbody>
 </table>
 
-在每个漂移任务和持续学习任务上，STRATA 的测试误差都低于同秩的单子空间和不嵌套的 Independent 变体（表 1、图 3）。Independent 拥有同样的三个记忆却没有嵌套，只在七个任务中的三个上优于单子空间，可见提升来自嵌套本身，而不是多出来的记忆。
+在每个漂移任务和持续学习任务上，STRATA 的测试误差都低于同秩的单子空间和不嵌套的 Independent 变体（表 1、图 3）。单子空间只能用一个记忆服务所有方向，要么跟不上快速漂移的方向，要么在慢速方向上噪声大。Independent 拥有全部三个记忆，却只在七个任务中的三个上优于单子空间：它的每个子空间都各自重新估计主方向，短记忆的子空间只是以更大的噪声重复核心；而旗的外层与核心正交，只会添加新的方向。可见提升来自嵌套本身，而不是多出来的记忆。
 
 <p align="center">
   <img src="assets/nesting.png" width="62%" alt="七个任务上 STRATA 和 Independent 的测试误差与 Single-Grassmann 之比；STRATA 在七个任务上都低于 1，Independent 只在三个任务上低于 1。">
 </p>
 <p align="center"><sub><b>图 3.</b> STRATA 和 Independent 的测试误差与同秩 Single-Grassmann 之比（分类任务用错误率）；小于 1 表示该方法更好。</sub></p>
 
-在 ETTh2 上，STRATA 取得五个优化器中最低的测试误差，低于全状态的 AdamW 和 GaLore，而优化器状态只有 AdamW 的约三分之一。AdamW 的训练损失远低于其他方法，但每种方法的测试误差都在早期达到最低点后随着拟合训练时段而回升，STRATA 回升得最少（图 4）。在两个 MovieLens 数据集上，嵌套降低了单子空间的误差，状态约为 AdamW 的三分之一。在气体传感器漂移上，微调时 STRATA 仅次于 GaLore，回放时与 AdamW 持平，状态约为后者的一半；在 Rotated MNIST 上，它相对单子空间的优势在回放下更大。
+在 ETTh2 上，STRATA 取得五个优化器中最低的测试误差，比全状态的 AdamW 低 20%，也低于 GaLore，而优化器状态只有 AdamW 的 37%（图 4c）。AdamW 对训练时段拟合得最好，但每种方法的测试误差都在早期达到最低点后回升，STRATA 回升得最少（图 4a、b），这与它的核心在约一千步的窗口上平均梯度几何相符。在两个 MovieLens 数据集上，嵌套把单子空间的误差降低约 4%，状态至多为 AdamW 的三分之一。在气体传感器漂移上，微调时 STRATA 仅次于 GaLore，回放时与 AdamW 持平，状态约为后者的一半。在 Rotated MNIST 上，回放把它相对单子空间的提升从 0.55 个百分点提高到 1.41 个百分点：每个小批量都混合了新旧旋转，它们的方向以不同速率漂移，而这正是单一记忆必然失效的情形。
 
 <p align="center">
-  <img src="assets/etth2_curves.png" width="100%" alt="ETTh2 上 STRATA、Single-Grassmann、AdamW、GaLore 和 Independent 在 1000 个 epoch 内的训练、验证和测试 MSE（对数坐标）。">
+  <img src="assets/etth2_curves.png" width="100%" alt="ETTh2 的三个子图：STRATA、Single-Grassmann、Independent、GaLore 和 AdamW 在 1000 个 epoch 内的训练 MSE 与测试 MSE，以及报告的测试 MSE 与优化器状态（相对 AdamW）的关系；STRATA 以 AdamW 0.37 倍的状态取得最低误差。">
 </p>
-<p align="center"><sub><b>图 4.</b> ETTh2 上各方法所选配置的训练、验证和测试 MSE（对数坐标）。</sub></p>
+<p align="center"><sub><b>图 4.</b> ETTh2 预测。(a) 训练 MSE 和 (b) 测试 MSE（粗线为 25 个 epoch 的滑动平均，灰带为报告窗口），以及 (c) 报告的测试 MSE 与优化器状态（相对 AdamW）的关系。</sub></p>
 
 ### 静态基准
 
-嵌套在静态基准上同样有效。STRATA 在全部五个设置上都优于同秩的单子空间，在 PubMed + GraphSAGE 上最多高出 3.7 个百分点；在三个引文图设置上还优于全状态的 AdamW，而优化器状态只有 AdamW 的 38%–78%。在 red Wine Quality 的 MLP 上，它是五个方法中准确率最高的。
+嵌套在静态基准上同样有效。STRATA 在全部五个设置上都优于同秩的单子空间，在 PubMed + GraphSAGE 上最多高出 3.7 个百分点；在三个引文图设置上还优于全状态的 AdamW，而优化器状态只有 AdamW 的 38%–78%。在 red Wine Quality 的 MLP 上，它是五个方法中准确率最高的。即使数据不漂移，梯度协方差也会随参数移动，各方向稳定下来的时间不同，旗把已经稳定的方向保留在长记忆的核心里。
 
-<p align="center"><sub><b>表 2.</b> 静态基准上秩为 64 时的测试准确率（%），以及 STRATA 的优化器状态与 AdamW 之比。论文给出了全部五个方法的结果。</sub></p>
+<p align="center"><sub><b>表 2.</b> 静态基准上秩为 64 时的测试准确率（%）。State 为 STRATA 的优化器状态与 AdamW 之比。论文给出了全部五个方法的结果。</sub></p>
 
 <div align="center">
 
-| 设置 | STRATA | Single-G | AdamW | Δ<sub>SG</sub> | State |
-| :-- | :-: | :-: | :-: | :-: | :-: |
-| CiteSeer, GraphSAGE | 55.75 | 53.98 | 55.30 | +1.77 | 0.38× |
-| PubMed, GCN | 71.74 | 71.21 | 70.45 | +0.53 | 0.78× |
-| PubMed, GraphSAGE | 71.62 | 67.90 | 69.06 | +3.72 | 0.58× |
-| Adult, MLP | 81.51 | 81.28 | 81.91 | +0.23 | 0.54× |
-| Wine (red), MLP | 71.50 | 69.70 | 71.49 | +1.80 | 0.47× |
+| 设置 | STRATA | Single-G | AdamW | State |
+| :-- | :-: | :-: | :-: | :-: |
+| CiteSeer, GraphSAGE | 55.75 | 53.98 | 55.30 | 0.38× |
+| PubMed, GCN | 71.74 | 71.21 | 70.45 | 0.78× |
+| PubMed, GraphSAGE | 71.62 | 67.90 | 69.06 | 0.58× |
+| Adult, MLP | 81.51 | 81.28 | 81.91 | 0.54× |
+| Wine (red), MLP | 71.50 | 69.70 | 71.49 | 0.47× |
 
 </div>
 
 ### 嵌套为何有效
 
-图 5 在 PubMed + GraphSAGE 上每次去掉或改动 STRATA 的一个组件；在这个设置上，STRATA 同时优于单子空间和 AdamW。十种改动全部降低了测试准确率。冻结旗、去掉动量搬运、把记忆顺序反过来让核心跟随最短记忆，这三种代价最大：内层块必须跟随最长的记忆，动量必须随旗移动，这与理论分析的要求一致。
+图 5 在 PubMed + GraphSAGE 上每次去掉或改动 STRATA 的一个组件；在这个设置上，STRATA 同时优于单子空间和 AdamW。十种改动全部降低了测试准确率。代价最大的三种分别来自三个不同的组件：冻结旗、去掉动量搬运、把记忆顺序反过来，各损失 3.7–4.0 个百分点，因为旗必须移动，动量必须随旗一起移动，核心必须保持最长的记忆，这与理论分析的要求一致。
 
 <p align="center">
-  <img src="assets/ablation.png" width="62%" alt="PubMed + GraphSAGE 上十种 STRATA 消融的测试准确率变化；全部为负，从等块权重的 -0.44 个百分点到预热后冻结旗的 -3.98 个百分点。">
+  <img src="assets/ablation.png" width="62%" alt="PubMed + GraphSAGE 上十种 STRATA 消融的测试准确率变化，按改动的组件着色（旗刷新、动量搬运、记忆、更新权重）；全部为负，从等块权重的 -0.44 个百分点到预热后冻结旗的 -3.98 个百分点。">
 </p>
-<p align="center"><sub><b>图 5.</b> 在 PubMed + GraphSAGE 上去掉或改动 STRATA 的一个组件后，测试准确率的变化。</sub></p>
+<p align="center"><sub><b>图 5.</b> 在 PubMed + GraphSAGE 上去掉或改动 STRATA 的一个组件后，测试准确率的变化；颜色表示被改动的组件。</sub></p>
 
 STRATA 存有三个 sketch，所以状态比同秩的单子空间多。把单子空间的秩从 64 提高到 82 使存储的状态持平，差距依然存在：在相同的学习率和旗步长搜索下，STRATA 仍然更准确，可见它的优势并非来自额外的内存。
 
