@@ -1,59 +1,39 @@
 <div align="center">
 
-# STRATA
+<h1>STRATA: Nested Multi-Timescale Subspaces for<br>Memory-Efficient Adaptive Optimization</h1>
 
-### Nested Multi-Timescale Subspaces for Memory-Efficient Adaptive Optimization
+官方 PyTorch 实现
 
-<p>
-  <a href="../LICENSE"><img alt="License: MIT" src="https://img.shields.io/badge/license-MIT-2ea44f.svg"></a>
-  <a href="../pyproject.toml"><img alt="Python 3.9+" src="https://img.shields.io/badge/python-3.9%2B-3776AB.svg?logo=python&logoColor=white"></a>
-  <a href="https://pytorch.org/"><img alt="PyTorch 2.1+" src="https://img.shields.io/badge/pytorch-2.1%2B-EE4C2C.svg?logo=pytorch&logoColor=white"></a>
-  <a href="https://github.com/Hik289/manifold-strata-optimization/actions/workflows/tests.yml"><img alt="Numerical checks" src="https://github.com/Hik289/manifold-strata-optimization/actions/workflows/tests.yml/badge.svg"></a>
-</p>
+[摘要](#摘要) &nbsp;·&nbsp; [方法](#方法) &nbsp;·&nbsp; [实验结果](#实验结果) &nbsp;·&nbsp; [快速开始](#快速开始) &nbsp;·&nbsp; [复现](#复现论文结果) &nbsp;·&nbsp; [引用](#引用) &nbsp;·&nbsp; [English](../README.md)
 
-<p>
-  <a href="#概览"><b>概览</b></a> ·
-  <a href="#方法"><b>方法</b></a> ·
-  <a href="#理论要点"><b>理论</b></a> ·
-  <a href="#实验结果"><b>实验结果</b></a> ·
-  <a href="#快速开始"><b>快速开始</b></a> ·
-  <a href="#复现论文结果"><b>复现</b></a> ·
-  <a href="#引用"><b>引用</b></a>
-</p>
-
-<sub><a href="../README.md">English</a> · <b>简体中文</b></sub>
+[![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](../LICENSE)
+[![PyTorch 2.1+](https://img.shields.io/badge/PyTorch-2.1%2B-EE4C2C.svg?logo=pytorch&logoColor=white)](https://pytorch.org/)
 
 </div>
 
-<br>
-
 <p align="center">
   <a href="assets/strata_overview.png">
-    <img src="assets/strata_overview.png" width="100%" alt="STRATA 的一次迭代：上排是每一步的更新，嵌套的旗把梯度分成三个块和一个残差，每块对自己的投影运行 Adam，各块与归一化的残差合成更新方向；下排是多时间尺度协方差 sketch、每 tau 步一次的黎曼上升与 QR 收回，以及旋转一阶矩、重置二阶矩的 Procrustes 对齐。">
+    <img src="assets/strata_overview.png" width="100%" alt="STRATA 的一次迭代：上排是每一步的更新，嵌套的旗把梯度分成三个块和一个残差，每块对自己的投影运行 Adam，各块与归一化的残差合成权重更新；下排是多时间尺度协方差 sketch、每 tau 步一次的黎曼上升与 QR 收回，以及旋转一阶矩、重置二阶矩的 Procrustes 对齐。">
   </a>
 </p>
-<p align="center"><sub><b>图 1.</b> 含 K = 3 个嵌套块时，STRATA 对一个权重矩阵的一次迭代。<i>上：</i>每一步中，各块对梯度在本块上的投影运行 Adam，残差做一步归一化更新。<i>下：</i>sketch 每步更新；每隔 τ 步，旗做一步黎曼上升，一阶矩随之旋转。</sub></p>
+<p align="center"><sub><b>图 1.</b> 含 K = 3 个块时，STRATA 对矩阵参数 W ∈ ℝ<sup>m×d</sup> 的一次迭代。<i>上：</i>每一步的更新，各块对梯度在本块上的投影 Z<sub>k</sub> = G<sub>t</sub>U<sub>t</sub><sup>[k]</sup> 运行 Adam，残差 G<sub>⊥</sub> 做一步归一化更新。<i>下：</i>每步更新的 sketch，以及每 τ 步一次的旗刷新：旗沿黎曼上升方向移动一步，一阶矩随之旋转。</sub></p>
 
-## 概览
+**一句话总结。** 低秩优化器把 Adam 的状态压缩进一个在单一时间尺度上估计的梯度子空间，但没有哪一个记忆长度能同时照顾以不同速率漂移的方向。STRATA 把状态存放在一个*旗*（flag）上，即一串嵌套的子空间：核心保留最长的梯度记忆，越往外的层保留越短的记忆，于是同一份秩预算里既有稳定的核心，也有灵敏的外层。
 
-AdamW 等自适应优化器为每个参数保存两个动量，仅优化器状态就是模型大小的两倍。低秩方法把这部分状态压缩进**一个**梯度子空间，而这个子空间只在**一个**时间尺度上估计。梯度几何发生漂移时，这就只能折中：记忆长，噪声被压住，却跟不上漂移；记忆短，能跟上漂移，却会放大噪声。没有哪一个记忆长度能同时照顾以不同速度漂移的方向。
+## 摘要
 
-**STRATA** 把优化器状态放在一个**旗**（flag）上，即一串嵌套的子空间 $`\mathcal U_1\subset\mathcal U_2\subset\cdots\subset\mathcal U_K`$：最内层的核心跟随最长的梯度记忆，越往外的层跟随越短的记忆。同一份秩预算里因此既有稳定的核心，也有灵敏的外层。STRATA 在多时间尺度能量上做黎曼上升来刷新旗，并用 Procrustes 对齐把 Adam 动量带过每次刷新；模型权重保持满秩、不受约束。
+自适应优化器为每个参数保存两个动量，仅优化器状态就是模型大小的两倍。低秩方法把这部分状态压缩进一个在单一时间尺度上估计的梯度子空间；当梯度几何发生漂移时，这迫使它做出折中：长记忆能抑制噪声，却跟不上漂移；短记忆能跟上漂移，却会放大噪声。我们证明，没有任何单一记忆能同时服务以不同速率漂移的方向，并提出 STRATA：它把优化器状态存放在一个旗上，即一串嵌套的子空间，其内层核心跟随最长的梯度记忆，外层依次跟随越来越短的记忆。STRATA 在多时间尺度能量上做黎曼上升来刷新旗，并用 Procrustes 搬运把 Adam 动量带过每次刷新。我们证明：可交换协方差的最优旗恰好是方向到时间尺度的精确分配；旗跟踪的噪声增益和漂移增益是紧的；收敛性、稳定性和 PAC-Bayes 保证对完整且不断演化的优化器状态都成立。在五个漂移的真实数据任务上，STRATA 在每个任务上都同时优于同秩的单子空间和不嵌套的多时间尺度变体；在 ETTh2 预测上，它以约 AdamW 三分之一的优化器状态取得所有方法中最低的误差。
 
-- **即插即用。** `STRATAAdamW` 沿用 `torch.optim` 的接口。权重矩阵和卷积核使用嵌套的低秩状态，其余张量使用 AdamW。
-- **覆盖 STRATA 每个环节的理论。** 最优旗把方向精确分配到各个时间尺度，旗跟踪的噪声增益和漂移增益是紧的，收敛、稳定性和 PAC-Bayes 保证都针对完整且不断演化的优化器状态成立。
-- **漂移下的提升。** 在相同的搜索预算下，STRATA 在全部七个漂移与持续学习任务上都优于同秩的单子空间和不嵌套的多时间尺度变体；在 ETTh2 上，它只用 AdamW 37% 的优化器状态，就取得五个优化器中最低的误差。
-- **经过测试的实现。** 13 项数值检查在每次推送时自动运行，覆盖正交性、嵌套性、规范不变性以及退化为单子空间的情形。
+## 动态
 
-## 🔥 动态
-
-- **[2026-12-06]** README 文字随论文最新修订的措辞同步更新。
-- **[2026-12-05]** README、插图和表格更新为论文当前版本 *STRATA: Nested Multi-Timescale Subspaces for Memory-Efficient Adaptive Optimization*。
+- **[2026-12-11]** 随论文最新修订同步更新：摘要、定理编号，以及相对误差、消融和等状态对照的结果；[`figures/`](../figures) 现在可以重新生成论文的图 2–5。
 - **[2026-11-05]** 首次发布优化器、对比方法、训练脚本和数值检查。
 
-## 为什么需要多个时间尺度
+## 方法
 
-投影类方法用记忆为 $`\rho=1-h`$ 的指数滑动平均估计梯度协方差，相当于平均最近约 $`1/h`$ 个梯度。它的误差主要来自两项：噪声项随 $`h`$ 增大，漂移项随 $`h`$ 减小：
+### 单一记忆无法照顾所有漂移速率
+
+投影类方法用记忆为 $`\rho=1-h`$ 的指数滑动平均估计梯度协方差 $`C_t`$，相当于平均最近约 $`1/h`$ 个梯度。它的误差主要由两项组成：噪声项随 $`h`$ 增大，漂移项随 $`h`$ 减小（推论 4.7）：
 
 ```math
 f_\nu(h)=\underbrace{\sqrt{v\iota\,h}}_{\text{noise}}+\underbrace{\frac{\nu}{h}}_{\text{drift}},
@@ -61,33 +41,31 @@ f_\nu(h)=\underbrace{\sqrt{v\iota\,h}}_{\text{noise}}+\underbrace{\frac{\nu}{h}}
 h_\nu=\operatorname*{arg\,min}_{h\gt 0}f_\nu(h)=\Big(\frac{4\nu^{2}}{v\iota}\Big)^{1/3},
 ```
 
-其中 $`v\iota`$ 衡量梯度噪声，$`\nu`$ 是协方差每一步的漂移量。最优速率随漂移增大，所以每种漂移速率都需要各自的记忆长度；为一种速率调好的记忆，换到另一种速率上会比最优差好几倍（图 2）。两种漂移速率相差 $`10^3`$ 倍时，任何单一记忆都至少在其中一种速率上比最优差 $`2.5`$ 倍以上。因此 STRATA 为每个时间尺度各设一个记忆，再把得到的子空间嵌套起来。
+其中 $`v\iota`$ 衡量梯度噪声，$`\nu`$ 是 $`C_t`$ 每一步的漂移量。因此最优记忆取决于漂移速率。两种漂移速率相差 $`r`$ 倍时，最好的单一记忆至少在其中一种速率上比最优差 $`\mathsf m(r)\sim\frac23\,2^{-1/3}r^{2/9}`$ 倍，且 $`\mathsf m(10^3)\gt 2.5`$（命题 4.8）。
 
 <p align="center">
-  <img src="assets/memory_drift.png" width="62%" alt="慢、中、快三种漂移下，协方差误差与其最小值之比随平均速率 h 的变化（对数坐标），三条曲线的最小值分别位于 rho = 0.999、0.98 和 0.9。">
+  <img src="assets/memory_drift.png" width="58%" alt="慢、中、快三种漂移下，协方差误差与其最小值之比随平均速率 h 的变化（对数坐标），三条曲线的最小值分别位于 rho = 0.999、0.98 和 0.9。">
 </p>
-<p align="center"><sub><b>图 2.</b> 协方差主误差 √(vιh) + ν/h 与其最小值之比随平均速率 h = 1 − ρ 的变化，分别对应慢、中、快三种漂移。三个最优点正是 STRATA 使用的记忆 ρ = 0.999、0.98 和 0.9。</sub></p>
+<p align="center"><sub><b>图 2.</b> 滑动平均的主误差 √(vιh) + ν/h 与其最小值之比，分别对应慢、中、快三种漂移。三个最优点正是 STRATA 使用的记忆 ρ = 0.999、0.98 和 0.9。</sub></p>
 
-## 方法
+### 嵌套的多时间尺度状态
 
-设权重矩阵的梯度为 $`G_t\in\mathbb R^{m\times d}`$（$`d\le m`$）。STRATA 取秩 $`r_1\lt\cdots\lt r_K=R`$ 和记忆 $`\rho_1\gt\cdots\gt\rho_K`$，并把正交基 $`U=[U^{[1]},\dots,U^{[K]}]\in\mathbb R^{d\times R}`$ 分成若干块。前缀投影 $`P_k=\sum_{j\le k}U^{[j]}U^{[j]\top}`$ 张成嵌套子空间 $`\operatorname{range}P_1\subset\cdots\subset\operatorname{range}P_K`$。这条子空间链在块内旋转下保持不变，所以状态位于旗流形上；$`K=1`$ 时退化为单子空间方法所用的 Grassmann 流形。
-
-**多时间尺度旗能量。** 设 $`C_k`$ 是记忆 $`\rho_k`$ 下的协方差估计。放在第 $`j`$ 块的方向，会得到所有不长于 $`\rho_j`$ 的记忆给出的奖励：
+设权重矩阵的梯度为 $`G_t\in\mathbb R^{m\times d}`$（$`d\le m`$）。STRATA 取秩 $`r_1\lt\cdots\lt r_K=R`$ 和记忆 $`\rho_1\gt\cdots\gt\rho_K`$，并把正交基 $`U=[U^{[1]},\dots,U^{[K]}]\in\mathbb R^{d\times R}`$ 分成若干块。前缀投影 $`P_k=\sum_{j\le k}U^{[j]}U^{[j]\top}`$ 张成嵌套子空间 $`\operatorname{range}P_1\subset\cdots\subset\operatorname{range}P_K`$；这条子空间链在块内旋转下保持不变，所以状态位于旗流形上，$`K=1`$ 时退化为单子空间方法所用的 Grassmann 流形。设 $`C_k`$ 是记忆 $`\rho_k`$ 下的协方差估计，STRATA 跟踪多时间尺度旗能量的极大点：
 
 ```math
 \Phi(U;C)=\sum_{k=1}^{K}\omega_k\operatorname{tr}\big(P_kC_k\big)
 =\sum_{j=1}^{K}\operatorname{tr}\big(U^{[j]\top}A_jU^{[j]}\big),
 \qquad
-A_j=\sum_{k=j}^{K}\omega_kC_k .
+A_j=\sum_{k=j}^{K}\omega_kC_k ,
 ```
 
-于是持续存在的方向沉入核心，短暂出现的方向只在仍有能量时占据外层。
+放在第 $`j`$ 块的方向，会得到所有不长于 $`\rho_j`$ 的记忆给出的奖励。于是持续存在的方向沉入核心，短暂出现的方向只在仍有能量时占据外层。
 
-**一次迭代。** STRATA 交替执行四种操作（图 1）：
+### 一次迭代
 
-| 操作 | 内容 | 频率 |
+| 步骤 | 内容 | 频率 |
 | :-- | :-- | :-: |
-| **协方差草图** | 每个记忆维护一个 Nyström sketch，$`Y_k\leftarrow\rho_kY_k+(1-\rho_k)\,G_t^\top G_t\Omega_k`$，因此从不存储 $`d\times d`$ 的协方差。 | 每步 |
+| **协方差 sketch** | 每个记忆维护一个 Nyström sketch，$`Y_k\leftarrow\rho_kY_k+(1-\rho_k)\,G_t^\top G_t\Omega_k`$，因此从不存储 $`d\times d`$ 的协方差。 | 每步 |
 | **块更新** | 对每块的投影 $`Z_k=G_tU^{[k]}`$ 运行 Adam，并对残差 $`G_\perp=G_t(I-UU^\top)`$ 做一步不存状态的归一化更新。 | 每步 |
 | **旗刷新** | 用 sketch 重建的协方差在 $`\Phi`$ 上做一步黎曼上升，再用 QR 收回流形。 | 每 $`\tau`$ 步 |
 | **动量搬运** | 用正交 Procrustes 把新块与旧块对齐，一阶矩随块旋转，二阶矩重新开始，并使用单独的偏差修正计数器。 | 每 $`\tau`$ 步 |
@@ -101,35 +79,38 @@ D_t=\sum_{k=1}^{K}a_k\,\frac{\widehat M_k}{\sqrt{\widehat V_k}+\epsilon}\,U^{[k]
 W_{t+1}=(1-\eta_t\lambda)\,W_t-\eta_t D_t .
 ```
 
-**内存。** 对 $`d\times m`$ 矩阵（$`d\le m`$），STRATA 为动量、旗以及 sketch 和探针共存储 $`2mR+dR+2d\sum_k s_k`$ 个数，其中 $`s_k=\min(d,r_k+p)`$；AdamW 存储 $`2md`$ 个。秩取 $`(16,32,64)`$、$`p=8`$ 时，$`4096\times1024`$ 矩阵上的比值是 $`0.10`$，$`128\times128`$ 矩阵上却是 $`1.81`$，所以所有结果都报告从检查点实测的状态大小。
+对 $`d\times m`$ 矩阵（$`d\le m`$），STRATA 为动量、旗以及 sketch 和探针共存储 $`2mR+dR+2d\sum_k s_k`$ 个数，其中 $`s_k=\min(d,r_k+p)`$；AdamW 存储 $`2md`$ 个。秩取 $`(16,32,64)`$、$`p=8`$ 时，$`4096\times1024`$ 矩阵上的比值是 $`0.10`$，$`128\times128`$ 矩阵上却是 $`1.81`$，所以所有结果都报告从检查点实测的状态大小。
 
-## 理论要点
+## 理论
 
-分析依次讨论“梯度协方差 → 旗 → 自适应状态 → 优化与泛化”。编号对应论文，完整的陈述和证明见论文附录 B。
+分析依次讨论“梯度协方差 → 旗 → 自适应状态 → 优化与泛化”。编号为 4.x 的结果在论文第 4 节给出，全部证明见论文附录 B。
+
+<p align="center"><sub><b>表 1.</b> 主要理论结果。</sub></p>
 
 | 结果 | 内容 | 论文 |
 | :-- | :-- | :-: |
-| **整数分配** | 协方差可交换时，最优旗恰好把特征方向分配到各个时间尺度；特征值顺序一致时，嵌套不带来任何损失。 | 定理 4.2 |
-| **协方差误差** | 每个记忆的误差分为两部分：随记忆变长而减小的鞅波动，以及随记忆变长而增大的滞后。 | 定理 4.6 |
-| **记忆–漂移权衡** | 主误差 $`\sqrt{v\iota h}+\nu/h`$ 在 $`h_\nu=(4\nu^2/v\iota)^{1/3}`$ 处取到最小，最优速率随漂移增大。 | 推论 4.7 |
-| **单一记忆不够** | 两种漂移速率相差 $`r`$ 倍时，最好的单一记忆至少在其中一种速率上比最优差 $`\mathsf m(r)`$ 倍；$`\mathsf m`$ 按 $`r^{2/9}`$ 增长，且 $`\mathsf m(10^3)\gt 2.5`$。 | 命题 4.8 |
-| **旗跟踪** | 每次刷新把跟踪误差压缩到原来的 $`q\lt 1`$ 倍，漂移和噪声分别以紧的增益 $`1/(1-q)`$ 和 $`\xi^2/(1-q^2)`$ 进入。 | 定理 4.11 |
-| **收敛性** | 对不断演化的自适应状态，非凸驻点收敛率和 PL 收敛率都成立，也包括 STRATA 实际使用的、依赖当前梯度的归一化。 | 定理 4.15、4.17 |
-| **全状态稳定性** | 替换单个样本的稳定性分析同时追踪参数、旗、sketch 和两个动量；只要耦合递推是压缩的，泛化差距就是 $`O(1/n)`$。 | 定理 4.18 |
-| **旗对齐的 PAC-Bayes** | 每块按自身平均曲率的对数计入复杂度，因此把曲率不同的块拆开会严格降低复杂度。 | 定理 4.21 |
+| **最优旗是整数分配** | 协方差可交换时，在旗上最大化 $`\Phi`$ 等价于把特征方向线性分配到各块，且其线性松弛取值相同。 | 定理 4.2 |
+| **共同顺序下嵌套无损** | 若各协方差的特征值顺序一致，同一个旗对每个前缀同时最优。 | 推论 B.2.6 |
+| **单一记忆无法服务两种漂移速率** | 两种漂移速率相差 $`r`$ 倍时，最好的单一记忆至少在其中一种上损失 $`\mathsf m(r)`$ 倍，且 $`\mathsf m`$ 无界增长。 | 命题 4.8 |
+| **旗跟踪以紧的增益收缩** | 每次刷新把跟踪误差压缩到原来的 $`q\lt 1`$ 倍，漂移和噪声分别以紧的增益 $`1/(1-q)`$ 和 $`\xi^2/(1-q^2)`$ 进入。 | 定理 4.11 |
+| **逐坐标 Adam 依赖于基** | 块内旋转会改变 Adam 的更新，所以二阶矩无法被精确搬运；STRATA 因此将其重置。 | 命题 B.4.15 |
+| **演化状态下的驻点收敛** | 对不断演化的预条件子，非凸驻点收敛和 PL 收敛率都成立，动量滞后、搬运误差和归一化误差都显式出现。 | 定理 4.15、推论 4.16 |
+| **实际更新的收敛性** | 使用 STRATA 实际采用的、依赖当前梯度的归一化时，$`\frac1T\sum_t\mathbb E\lVert\nabla F(w_t)\rVert^2=O(T^{-1/2})`$，至多相差一个归一化缺陷项。 | 定理 4.18 |
+| **$`1/n`$ 阶的全状态稳定性** | 替换单个样本的稳定性分析同时追踪参数、旗、sketch 和两个动量；只要耦合递推是压缩的，泛化差距就是 $`O(1/n)`$。 | 定理 4.19 |
+| **旗对齐的 PAC-Bayes 界** | 每块按自身平均曲率的对数计入复杂度，而不是统一使用最坏情况的曲率。 | 定理 4.22 |
+| **细化旗会降低复杂度** | 把一个块拆成平均曲率不同的子块，会严格降低 PAC-Bayes 复杂度。 | 命题 B.12.7 |
 
 ## 实验结果
 
-我们把 STRATA 与 AdamW、GaLore、**Single-Grassmann**（即 $`K=1`$、最大秩相同的 STRATA，用于单独考察嵌套的多时间尺度状态）和 **Independent-Grassmann**（三个记忆相同但不嵌套、总秩相同，用于单独考察嵌套）进行比较。每次训练 1000 个 epoch，各方法的候选设置数相同；按最后 100 个 epoch 的验证指标均值选出配置，并报告该配置在同一窗口内的测试指标。STRATA 的秩取 $`(R/4,R/2,R)`$，漂移任务上 $`R=32`$，其余任务上 $`R=64`$；所有任务的记忆都是 $`\rho=(0.999,0.98,0.9)`$。
+我们把 STRATA 与 AdamW、GaLore 以及两个同秩的对照进行比较：**Single-Grassmann** 即 $`K=1`$ 的 STRATA，用于单独考察多时间尺度状态；**Independent-Grassmann** 为每个记忆各跟踪一个子空间但不嵌套，用于单独考察嵌套。所有方法都训练 1000 个 epoch，模型、学习率调度和搜索预算都相同：漂移任务上每个方法 6 个候选，其余任务上 2 个学习率。我们按最后 100 个 epoch 的验证指标均值选择配置，并报告同一窗口内的测试指标。STRATA 的秩取 $`(R/4,R/2,R)`$，漂移任务上 $`R=32`$，其余任务上 $`R=64`$；所有任务的记忆都是 $`\rho=(0.999,0.98,0.9)`$。
 
-### 漂移下的嵌套
-
-<p align="center"><sub><b>表 1.</b> 最后 100 个 epoch 的测试指标均值（Acc 为准确率，单位 %；↓/↑ 表示越低/越高越好）；每行最好的结果<b>加粗</b>，第二好的<ins>加下划线</ins>。Single-G 和 Indep. 分别是 Single-Grassmann 和 Independent 两个基线。State 为 STRATA 的优化器状态与 AdamW 之比。</sub></p>
+<p align="center"><sub><b>表 2.</b> 漂移的真实数据与持续学习。最后 100 个 epoch 的测试指标（↓/↑ 表示越低/越高越好）；最好的结果<b>加粗</b>，第二好的<ins>加下划线</ins>。State 为 STRATA 的优化器状态与 AdamW 之比。</sub></p>
 
 <table align="center">
   <thead>
     <tr>
       <th align="left">任务</th>
+      <th align="center">指标</th>
       <th align="center">STRATA</th>
       <th align="center">Single&#8209;G</th>
       <th align="center">Indep.</th>
@@ -139,60 +120,87 @@ W_{t+1}=(1-\eta_t\lambda)\,W_t-\eta_t D_t .
     </tr>
   </thead>
   <tbody>
-    <tr><td colspan="7"><i>漂移的真实数据</i></td></tr>
-    <tr><td>ETTh2<br><sub>MSE ↓</sub></td><td align="center"><b>1.744</b></td><td align="center">2.380</td><td align="center">2.189</td><td align="center">2.169</td><td align="center"><ins>1.792</ins></td><td align="center">0.37×</td></tr>
-    <tr><td>MovieLens-100K<br><sub>RMSE ↓</sub></td><td align="center">0.969</td><td align="center">1.005</td><td align="center">1.018</td><td align="center"><b>0.933</b></td><td align="center"><ins>0.958</ins></td><td align="center">0.33×</td></tr>
-    <tr><td>MovieLens-1M<br><sub>RMSE ↓</sub></td><td align="center">1.051</td><td align="center">1.094</td><td align="center">1.081</td><td align="center"><ins>0.981</ins></td><td align="center"><b>0.917</b></td><td align="center">0.27×</td></tr>
-    <tr><td>Gas drift<br><sub>微调 · Acc ↑</sub></td><td align="center"><ins>85.45</ins></td><td align="center">85.38</td><td align="center">80.66</td><td align="center">82.34</td><td align="center"><b>90.66</b></td><td align="center">0.55×</td></tr>
-    <tr><td>Gas drift<br><sub>回放 · Acc ↑</sub></td><td align="center"><ins>96.51</ins></td><td align="center">96.41</td><td align="center">96.34</td><td align="center"><b>96.54</b></td><td align="center">96.23</td><td align="center">0.55×</td></tr>
-    <tr><td colspan="7"><i>持续学习</i></td></tr>
-    <tr><td>Rotated MNIST<br><sub>微调 · Acc ↑</sub></td><td align="center">57.66</td><td align="center">57.11</td><td align="center">57.28</td><td align="center"><b>62.19</b></td><td align="center"><ins>59.69</ins></td><td align="center">0.58×</td></tr>
-    <tr><td>Rotated MNIST<br><sub>回放 · Acc ↑</sub></td><td align="center">88.58</td><td align="center">87.17</td><td align="center">87.14</td><td align="center"><b>90.72</b></td><td align="center"><ins>88.88</ins></td><td align="center">0.58×</td></tr>
+    <tr><td colspan="8"><i>漂移的真实数据</i></td></tr>
+    <tr><td>ETTh2</td><td align="center">MSE ↓</td><td align="center"><b>1.744</b></td><td align="center">2.380</td><td align="center">2.189</td><td align="center">2.169</td><td align="center"><ins>1.792</ins></td><td align="center">0.37×</td></tr>
+    <tr><td>MovieLens-100K</td><td align="center">RMSE ↓</td><td align="center">0.969</td><td align="center">1.005</td><td align="center">1.018</td><td align="center"><b>0.933</b></td><td align="center"><ins>0.958</ins></td><td align="center">0.33×</td></tr>
+    <tr><td>MovieLens-1M</td><td align="center">RMSE ↓</td><td align="center">1.051</td><td align="center">1.094</td><td align="center">1.081</td><td align="center"><ins>0.981</ins></td><td align="center"><b>0.917</b></td><td align="center">0.27×</td></tr>
+    <tr><td>Gas drift（微调）</td><td align="center">准确率 (%) ↑</td><td align="center"><ins>85.45</ins></td><td align="center">85.38</td><td align="center">80.66</td><td align="center">82.34</td><td align="center"><b>90.66</b></td><td align="center">0.55×</td></tr>
+    <tr><td>Gas drift（回放）</td><td align="center">准确率 (%) ↑</td><td align="center"><ins>96.51</ins></td><td align="center">96.41</td><td align="center">96.34</td><td align="center"><b>96.54</b></td><td align="center">96.23</td><td align="center">0.55×</td></tr>
+    <tr><td colspan="8"><i>持续学习</i></td></tr>
+    <tr><td>Rotated MNIST（微调）</td><td align="center">准确率 (%) ↑</td><td align="center">57.66</td><td align="center">57.11</td><td align="center">57.28</td><td align="center"><b>62.19</b></td><td align="center"><ins>59.69</ins></td><td align="center">0.58×</td></tr>
+    <tr><td>Rotated MNIST（回放）</td><td align="center">准确率 (%) ↑</td><td align="center">88.58</td><td align="center">87.17</td><td align="center">87.14</td><td align="center"><b>90.72</b></td><td align="center"><ins>88.88</ins></td><td align="center">0.58×</td></tr>
   </tbody>
 </table>
 
-在每个漂移任务和持续学习任务上，STRATA 的测试误差都低于同秩的单子空间和不嵌套的 Independent 变体（表 1、图 3）。单子空间只能用一个记忆服务所有方向，要么跟不上快速漂移的方向，要么在慢速方向上噪声大。Independent 拥有全部三个记忆，却只在七个任务中的三个上优于单子空间。它的每个子空间都各自重新估计主方向，短记忆的子空间只是以更大的噪声重复核心；而旗的外层与核心正交，只会添加新的方向。可见提升来自嵌套，而不是多出来的记忆。
+**嵌套同时优于两种几何基线。** 在全部七个漂移与持续学习任务上，STRATA 的测试误差都低于同秩的单子空间和不嵌套的 Independent 变体（表 2、表 3）。单子空间只能用一个记忆服务所有方向，要么跟不上快速漂移的方向，要么在慢速方向上噪声大。Independent 拥有全部三个记忆，却只在三个任务上优于单子空间：它的每个子空间都各自重新估计主方向，而旗的外层与核心正交，只会添加新的方向。可见提升来自嵌套。
 
-<p align="center">
-  <img src="assets/nesting.png" width="62%" alt="七个任务上 STRATA 和 Independent 的测试误差与 Single-Grassmann 之比；STRATA 在七个任务上都低于 1，Independent 只在三个任务上低于 1。">
-</p>
-<p align="center"><sub><b>图 3.</b> STRATA 和 Independent 的测试误差与同秩 Single-Grassmann 之比（分类任务用错误率）；小于 1 表示该方法更好。</sub></p>
+<p align="center"><sub><b>表 3.</b> 相对同秩 Single-Grassmann 的测试误差变化（%，分类任务用错误率）；负值表示该方法更好，两者中更好的<b>加粗</b>。</sub></p>
 
-在 ETTh2 上，STRATA 取得五个优化器中最低的测试误差，比全状态的 AdamW 低 20%，也低于 GaLore，而优化器状态只有 AdamW 的 37%（图 4c）。AdamW 对训练时段拟合得最好，但每种方法的测试误差都在早期达到最低点后回升，STRATA 回升得最少（图 4a、b）。这与它的核心在约一千步的窗口上平均梯度几何相符。在两个 MovieLens 数据集上，嵌套把单子空间的误差降低约 4%，状态至多为 AdamW 的三分之一。在气体传感器漂移上，微调时 STRATA 仅次于 GaLore，回放时与 AdamW 持平，状态约为后者的一半。在 Rotated MNIST 上，回放把 STRATA 相对单子空间的提升从 0.55 个百分点提高到 1.41 个百分点。每个小批量都混合了新旧旋转，它们的方向以不同速率漂移，一个记忆无法同时照顾两者。
+<div align="center">
+
+| 任务 | STRATA | Independent |
+| :-- | :-: | :-: |
+| ETTh2 | **−26.7** | −8.0 |
+| MovieLens-100K | **−3.6** | +1.2 |
+| MovieLens-1M | **−4.0** | −1.2 |
+| Gas drift（微调） | **−0.5** | +32.2 |
+| Gas drift（回放） | **−2.7** | +1.8 |
+| Rotated MNIST（微调） | **−1.3** | −0.4 |
+| Rotated MNIST（回放） | **−11.0** | +0.2 |
+| *误差更低的任务数* | ***7/7*** | *3/7* |
+
+</div>
+
+**以三分之一的状态取得最低的预测误差。** 在 ETTh2 上，STRATA 取得五个优化器中最低的测试误差，比 AdamW 低 20%，而优化器状态只有 AdamW 的 37%（图 3c）。AdamW 对训练时段拟合得最好，但每种方法的测试误差都在早期达到最低点后回升，STRATA 回升得最少，这与它的核心在约一千步的窗口上平均梯度几何相符。
 
 <p align="center">
   <img src="assets/etth2_curves.png" width="100%" alt="ETTh2 的三个子图：STRATA、Single-Grassmann、Independent、GaLore 和 AdamW 在 1000 个 epoch 内的训练 MSE 与测试 MSE，以及报告的测试 MSE 与优化器状态（相对 AdamW）的关系；STRATA 以 AdamW 0.37 倍的状态取得最低误差。">
 </p>
-<p align="center"><sub><b>图 4.</b> ETTh2 预测。(a) 训练 MSE 和 (b) 测试 MSE（粗线为 25 个 epoch 的滑动平均，灰带为报告窗口），以及 (c) 报告的测试 MSE 与优化器状态（相对 AdamW）的关系。</sub></p>
+<p align="center"><sub><b>图 3.</b> ETTh2 预测。(a) 训练 MSE 和 (b) 测试 MSE（粗线为 25 个 epoch 的滑动平均）；(c) 报告的测试 MSE 与优化器状态（相对 AdamW）的关系。</sub></p>
 
-### 静态基准
+**漂移速率差异越大，提升越明显。** 在 MovieLens 上，嵌套把单子空间的误差降低约 4%，状态至多为 AdamW 的三分之一，且 STRATA 的留出误差在几何方法中回升最少。在气体传感器漂移上，STRATA 在两种设置下都排第二，状态约为 AdamW 的一半。在 Rotated MNIST 上，回放把它相对单子空间的提升从 0.55 个百分点提高到 1.41 个百分点：回放混合了以不同速率漂移的旋转方向，单一记忆无法同时照顾，旗却可以。
 
-嵌套在静态基准上同样有效。STRATA 在全部五个设置上都优于同秩的单子空间，在 PubMed + GraphSAGE 上最多高出 3.7 个百分点；在三个引文图设置上还优于全状态的 AdamW，而优化器状态只有 AdamW 的 38%–78%。在 red Wine Quality 的 MLP 上，它是五个方法中准确率最高的。即使数据不漂移，梯度协方差也会随参数移动，各方向稳定下来的时间不同，旗把已经稳定的方向保留在长记忆的核心里。
+**每个组件都不可或缺。** 表 4 的十种消融在 PubMed + GraphSAGE 上全部降低了测试准确率；在这个设置上，STRATA 同时优于单子空间和 AdamW。代价最大的是冻结旗、去掉动量搬运和反转记忆顺序，各损失 3.7–4.0 个百分点：旗必须移动，动量必须随旗一起移动，核心必须保持最长的记忆，这与理论分析的预测一致。
 
-<p align="center"><sub><b>表 2.</b> 静态基准上秩为 64 时的测试准确率（%）。State 为 STRATA 的优化器状态与 AdamW 之比。论文给出了全部五个方法的结果。</sub></p>
+<p align="center"><sub><b>表 4.</b> PubMed/GraphSAGE 上的消融。相对完整 STRATA（71.62%）的测试准确率变化（百分点）。</sub></p>
 
 <div align="center">
 
-| 设置 | STRATA | Single-G | AdamW | State |
-| :-- | :-: | :-: | :-: | :-: |
-| CiteSeer, GraphSAGE | 55.75 | 53.98 | 55.30 | 0.38× |
-| PubMed, GCN | 71.74 | 71.21 | 70.45 | 0.78× |
-| PubMed, GraphSAGE | 71.62 | 67.90 | 69.06 | 0.58× |
-| Adult, MLP | 81.51 | 81.28 | 81.91 | 0.54× |
-| Wine (red), MLP | 71.50 | 69.70 | 71.49 | 0.47× |
+| 组件 | 变体 | 变化 |
+| :-- | :-- | :-: |
+| 旗刷新 | 预热后冻结 | −3.98 |
+| | 合并协方差的 SVD | −2.07 |
+| | 固定的随机旗 | −1.46 |
+| 动量 | 不搬运 | −3.80 |
+| | 各块衰减率不同 | −0.79 |
+| | 最小二乘搬运 | −0.72 |
+| 记忆 | 反转（$`\rho`$ 递增） | −3.70 |
+| | 相同（$`\rho_k=0.98`$） | −1.43 |
+| 更新权重 | 去掉残差步（$`a_\perp=0`$） | −2.26 |
+| | 等块权重 | −0.44 |
 
 </div>
 
-### 嵌套为何有效
+**优势并非来自额外的状态。** STRATA 存有三个 sketch，所以状态比同秩的单子空间多。秩为 82 的单子空间与 STRATA 的存储状态持平（2.31 MiB 对 2.32 MiB），在相同的六候选搜索（学习率与旗步长）下，它在 PubMed/GraphSAGE 上达到 72.92%，STRATA 为 73.38%（论文表 12）。
 
-图 5 在 PubMed + GraphSAGE 上每次去掉或改动 STRATA 的一个组件；在这个设置上，STRATA 同时优于单子空间和 AdamW。十种改动中的每一种都降低了测试准确率。代价最大的三种分别来自三个不同的组件：冻结旗、去掉动量搬运、把记忆顺序反过来，各损失 3.7–4.0 个百分点。可见旗必须移动，动量必须随旗一起移动，核心必须保持最长的记忆，这与理论分析的预测一致。
+<details>
+<summary><b>静态基准</b>（论文表 14 和表 15）</summary>
 
-<p align="center">
-  <img src="assets/ablation.png" width="62%" alt="PubMed + GraphSAGE 上十种 STRATA 消融的测试准确率变化，按改动的组件着色（旗刷新、动量搬运、记忆、更新权重）；全部为负，从等块权重的 -0.44 个百分点到预热后冻结旗的 -3.98 个百分点。">
-</p>
-<p align="center"><sub><b>图 5.</b> 在 PubMed + GraphSAGE 上去掉或改动 STRATA 的一个组件后，测试准确率的变化；颜色表示被改动的组件。</sub></p>
+<br>
 
-STRATA 存有三个 sketch，所以状态比同秩的单子空间多。把单子空间的秩从 64 提高到 82 使存储的状态持平，差距依然存在：在相同的学习率和旗步长搜索下，STRATA 仍然更准确，可见它的优势并非来自额外的内存。
+嵌套在没有数据漂移时同样有效。STRATA 在每个静态设置上都优于同秩的单子空间，在 PubMed/GraphSAGE 上最多高出 3.7 个百分点；在三个引文图设置上还优于 AdamW；在 red Wine Quality 的 MLP 上，它是五个方法中准确率最高的。它存储的状态是 AdamW 的 38%–78%，而峰值内存与 AdamW 相差不超过 4%，因为这些小模型的峰值内存主要由权重、梯度和激活决定。
+
+| 设置 | STRATA | Single-G | AdamW | GaLore | Indep. | State | 峰值内存 |
+| :-- | :-: | :-: | :-: | :-: | :-: | :-: | :-: |
+| CiteSeer, GraphSAGE | 55.75 | 53.98 | 55.30 | **65.12** | 55.84 | 0.38× | 0.96× |
+| PubMed, GCN | 71.74 | 71.21 | 70.45 | **75.92** | 68.78 | 0.78× | 1.00× |
+| PubMed, GraphSAGE | 71.62 | 67.90 | 69.06 | **75.80** | 74.15 | 0.58× | 1.00× |
+| Adult, MLP | 81.51 | 81.28 | **81.91** | 81.84 | 81.51 | 0.54× | 0.99× |
+| Wine (red), MLP | **71.50** | 69.70 | 71.49 | 71.05 | 70.18 | 0.47× | 1.02× |
+
+秩为 64、从两个学习率中按验证集选出的配置的测试准确率（%）；最好的结果**加粗**。State 和峰值内存均为 STRATA 相对 AdamW 的比值。
+
+</details>
 
 ## 快速开始
 
@@ -260,20 +268,21 @@ for inputs, targets in loader:
 | `eps` | 自适应分母的下限 $`\epsilon`$ | `1e-6` |
 | `weight_decay` | 解耦权重衰减 $`\lambda`$ | `0` |
 
-请显式传入这些值，因为部分构造函数默认值与之不同，例如 `rhos=(0.999, 0.99, 0.9)` 和 `tau=25`。各步骤的精确顺序见[算法说明](algorithm.md)。
+请显式传入这些值，因为部分构造函数默认值与之不同，例如 `rhos=(0.999, 0.99, 0.9)`、`a_perp=1.0` 和 `tau=25`。各步骤的精确顺序见[算法说明](algorithm.md)。
 
 ## 复现论文结果
 
-除图 2 是解析曲线外，上面每个表和图都来自 [`experiments/revision/`](../experiments/revision) 中的一个训练脚本：
+上面的每个实验结果都来自 [`experiments/revision/`](../experiments/revision) 中的一个训练脚本，[`figures/`](../figures) 中的脚本可以重新生成论文的图 2–5。
 
-| 结果 | 训练脚本 | 设备 |
+| 论文中的结果 | 脚本 | 设备 |
 | :-- | :-- | :-: |
-| 表 1、图 3–4：ETTh2、MovieLens-100K 和 -1M、气体传感器漂移 | [`train_new_families.py`](../experiments/revision/train_new_families.py) | CPU |
-| 表 1、图 3：微调或回放下的 Rotated MNIST | [`train_stream.py`](../experiments/revision/train_stream.py) | CUDA |
-| 表 2、图 5：CiteSeer 和 PubMed 上的 GCN 与 GraphSAGE，以及消融 | [`train_graph_extra.py`](../experiments/revision/train_graph_extra.py) | CUDA |
-| 表 2：Adult 和 red Wine Quality | [`train_tabular.py`](../experiments/revision/train_tabular.py) | CUDA |
+| 表 2–3、图 3–4：ETTh2、MovieLens-100K 和 -1M、气体传感器漂移 | [`train_new_families.py`](../experiments/revision/train_new_families.py) | CPU |
+| 表 2–3：微调或回放下的 Rotated MNIST | [`train_stream.py`](../experiments/revision/train_stream.py) | CUDA |
+| 表 4、表 10–15：消融、旗步长与等状态对照、引文图 | [`train_graph_extra.py`](../experiments/revision/train_graph_extra.py) | CUDA |
+| 表 14–15：Adult 和 red Wine Quality | [`train_tabular.py`](../experiments/revision/train_tabular.py) | CUDA |
+| 图 2–5 | [`figures/`](../figures) | CPU |
 
-例如，下面先运行验证集为 STRATA 选出的 ETTh2 配置，再运行十种消融中的一种：
+例如，下面依次运行验证集为 STRATA 在 ETTh2 和回放下的 Rotated MNIST 上选出的配置，以及十种消融中的一种：
 
 ```bash
 cd experiments
@@ -281,12 +290,15 @@ python revision/prepare_new_families.py --data ../data
 python revision/train_new_families.py --task ETTh2 --method strata \
     --lr 3e-4 --flag-xi 10 --rank 32 \
     --data ../data --out runs_revision/etth2_strata
+python revision/train_stream.py --task rotated_mnist_cl --base replay \
+    --method strata --lr 1e-3 --rank 64 \
+    --data ../data --out runs_revision/rotated_replay_strata
 python revision/train_graph_extra.py --dataset PubMed --model sage \
     --method strata --ablation no_transport --lr 1e-3 --rank 64 \
     --data ../data --out runs_revision/pubmed_sage_no_transport
 ```
 
-方法名为 `strata`、`single`、`independent`、`adamw` 和 `galore`。消融名为 `same_rho`、`reverse_rho`、`equal_a`、`no_residual`、`random_flag`、`no_transport`、`frozen_after_warmup`、`heterogeneous_memory`、`periodic_svd` 和 `least_squares_transport`。一次比较要运行每个方法的全部候选设置，并且只按验证集选择；[`configs/experiments.json`](../configs/experiments.json) 列出了所有候选，[`configs/README.md`](../configs/README.md) 说明如何把它们作为队列运行。[实验指南](EXPERIMENTS.md)介绍每个任务的数据准备，[复现指南](REPRODUCIBILITY.md)说明选择流程和参考环境。
+方法名为 `strata`、`single`、`independent`、`adamw` 和 `galore`。消融名为 `same_rho`、`reverse_rho`、`equal_a`、`no_residual`、`random_flag`、`no_transport`、`frozen_after_warmup`、`heterogeneous_memory`、`periodic_svd` 和 `least_squares_transport`。一次比较要运行每个方法的全部候选，并且只按验证集选择；[`configs/experiments.json`](../configs/experiments.json) 列出了所有候选，[`configs/README.md`](../configs/README.md) 说明如何把它们作为队列运行。[`results/`](../results) 保存了已完成运行的验证和测试指标，[实验指南](EXPERIMENTS.md)介绍每个任务的数据准备，[复现指南](REPRODUCIBILITY.md)说明选择流程和参考环境。
 
 ## 仓库结构
 
@@ -297,13 +309,13 @@ manifold-strata-optimization/
 │   ├── revision/            论文实验的训练、数据准备与分析脚本
 │   ├── test_numerical.py    优化器的数值检查
 │   └── train_*.py           较早的图像、图学习与科学计算训练脚本
+├── figures/                 重新生成图 2–5 的脚本与曲线数据
 ├── examples/quickstart.py   不需要数据的 CPU 示例
 ├── configs/                 各项比较的候选设置与任务队列
+├── results/                 已完成运行的指标
 ├── docs/                    API、算法、实验与复现说明
 ├── analysis/                对结果和理论的独立检查
 ├── data/scripts/            数据检查与梯度测量
-├── figures/                 绘图脚本
-├── results/                 已完成运行的保存结果
 └── tools/                   发布检查与队列设置
 ```
 

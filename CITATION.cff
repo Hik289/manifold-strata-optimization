@@ -1,9 +1,19 @@
 cff-version: 1.2.0
 message: "If you use STRATA, please cite this repository."
+type: software
 title: "STRATA: Nested Multi-Timescale Subspaces for Memory-Efficient Adaptive Optimization"
+abstract: "STRATA stores the state of an adaptive optimizer on a flag, a chain of nested subspaces whose inner core follows the longest gradient memory and whose outer layers follow progressively shorter ones."
 authors:
   - name: "STRATA contributors"
+keywords:
+  - memory-efficient optimization
+  - adaptive optimization
+  - low-rank optimizer states
+  - nested subspaces
+  - flag manifolds
+  - Riemannian optimization
 version: 0.1.0
 date-released: 2026-11-05
+repository-code: "https://github.com/Hik289/manifold-strata-optimization"
 url: "https://github.com/Hik289/manifold-strata-optimization"
 license: MIT
