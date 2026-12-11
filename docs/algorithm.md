@@ -90,10 +90,10 @@ For basis updates, the sketch defines the regularized Nyström approximation
 
 $$
 \widetilde C_k=Y_kB_k^{-1}Y_k^\top,\qquad
-B_k=\operatorname{sym}(\Omega_k^\top Y_k)+\gamma I,
+B_k=\mathrm{sym}(\Omega_k^\top Y_k)+\gamma I,
 $$
 
-where $\operatorname{sym}(A)=(A+A^\top)/2$ and $\gamma>0$ is the regularizer.
+where $\mathrm{sym}(A)=(A+A^\top)/2$ and $\gamma>0$ is the regularizer.
 Nyström is the name of this low-rank matrix approximation. In training, the
 code applies $\widetilde C_k$ to a matrix by solving the small system involving
 $B_k$; it does not build the full $d\times d$ approximation.
@@ -173,7 +173,7 @@ memory level. For fixed current covariance estimates, its objective is
 
 $$
 \Phi(U)=\sum_{k=1}^{K}\omega_k
-\operatorname{tr}\left(U_{:r_k}^{\top}\widetilde C_kU_{:r_k}\right).
+\,\mathrm{tr}\left(U_{:r_k}^{\top}\widetilde C_kU_{:r_k}\right).
 $$
 
 Here $U_{:r_k}$ denotes the first $r_k$ columns. Each term measures the
@@ -190,7 +190,7 @@ An unrestricted step could destroy orthogonality. STRATA first removes the
 component that points away from the orthogonality constraint:
 
 $$
-H_{\mathrm{st}}=H-U\operatorname{sym}(U^\top H).
+H_{\mathrm{st}}=H-U\,\mathrm{sym}(U^\top H).
 $$
 
 It then removes rotations within each existing block, which change coordinates
@@ -198,7 +198,7 @@ without changing the represented subspaces:
 
 $$
 H_{\mathrm{hor}}=H_{\mathrm{st}}
--U\operatorname{blkdiag}(U^\top H_{\mathrm{st}}).
+-U\,\mathrm{blkdiag}(U^\top H_{\mathrm{st}}).
 $$
 
 `blkdiag` keeps the diagonal blocks of sizes $q_1,\ldots,q_K$ and sets the
@@ -208,7 +208,7 @@ implementation.
 Take a step of size $\xi$ and restore orthonormal columns with QR factorization:
 
 $$
-\bar U=\operatorname{qf}(U+\xi H_{\mathrm{hor}}).
+\bar U=\mathrm{qf}(U+\xi H_{\mathrm{hor}}).
 $$
 
 The function `qf` returns the orthonormal factor, with a fixed sign convention.

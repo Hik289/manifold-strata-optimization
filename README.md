@@ -38,7 +38,7 @@ Projection methods estimate the gradient covariance $`C_t`$ with an exponential 
 ```math
 f_\nu(h)=\underbrace{\sqrt{v\iota\,h}}_{\text{noise}}+\underbrace{\frac{\nu}{h}}_{\text{drift}},
 \qquad
-h_\nu=\operatorname*{arg\,min}_{h\gt 0}f_\nu(h)=\Big(\frac{4\nu^{2}}{v\iota}\Big)^{1/3},
+h_\nu=\arg\min_{h\gt 0}f_\nu(h)=\Big(\frac{4\nu^{2}}{v\iota}\Big)^{1/3},
 ```
 
 where $`v\iota`$ measures the gradient noise and $`\nu`$ is the drift of $`C_t`$ per step. The optimal memory therefore depends on the drift rate. For two drift rates a factor $`r`$ apart, the best single memory is $`\mathsf m(r)\sim\frac23\,2^{-1/3}r^{2/9}`$ times worse than optimal for one of them, and $`\mathsf m(10^3)\gt 2.5`$ (Proposition 4.8).
@@ -50,11 +50,11 @@ where $`v\iota`$ measures the gradient noise and $`\nu`$ is the drift of $`C_t`$
 
 ### A nested multi-timescale state
 
-For a weight matrix with gradient $`G_t\in\mathbb R^{m\times d}`$, $`d\le m`$, STRATA fixes ranks $`r_1\lt\cdots\lt r_K=R`$ and memories $`\rho_1\gt\cdots\gt\rho_K`$, and splits an orthonormal basis $`U=[U^{[1]},\dots,U^{[K]}]\in\mathbb R^{d\times R}`$ into blocks. The prefix projectors $`P_k=\sum_{j\le k}U^{[j]}U^{[j]\top}`$ span nested subspaces $`\operatorname{range}P_1\subset\cdots\subset\operatorname{range}P_K`$, which do not change under rotations within a block, so the state lives on a flag manifold; $`K=1`$ recovers the Grassmannian of single-subspace methods. With covariance estimates $`C_k`$ at memory $`\rho_k`$, STRATA tracks maximizers of the multi-timescale flag energy
+For a weight matrix with gradient $`G_t\in\mathbb R^{m\times d}`$, $`d\le m`$, STRATA fixes ranks $`r_1\lt\cdots\lt r_K=R`$ and memories $`\rho_1\gt\cdots\gt\rho_K`$, and splits an orthonormal basis $`U=[U^{[1]},\dots,U^{[K]}]\in\mathbb R^{d\times R}`$ into blocks. The prefix projectors $`P_k=\sum_{j\le k}U^{[j]}U^{[j]\top}`$ span nested subspaces $`\mathrm{range}\,P_1\subset\cdots\subset\mathrm{range}\,P_K`$, which do not change under rotations within a block, so the state lives on a flag manifold; $`K=1`$ recovers the Grassmannian of single-subspace methods. With covariance estimates $`C_k`$ at memory $`\rho_k`$, STRATA tracks maximizers of the multi-timescale flag energy
 
 ```math
-\Phi(U;C)=\sum_{k=1}^{K}\omega_k\operatorname{tr}\big(P_kC_k\big)
-=\sum_{j=1}^{K}\operatorname{tr}\big(U^{[j]\top}A_jU^{[j]}\big),
+\Phi(U;C)=\sum_{k=1}^{K}\omega_k\,\mathrm{tr}\big(P_kC_k\big)
+=\sum_{j=1}^{K}\mathrm{tr}\big(U^{[j]\top}A_jU^{[j]}\big),
 \qquad
 A_j=\sum_{k=j}^{K}\omega_kC_k ,
 ```

@@ -38,7 +38,7 @@
 ```math
 f_\nu(h)=\underbrace{\sqrt{v\iota\,h}}_{\text{noise}}+\underbrace{\frac{\nu}{h}}_{\text{drift}},
 \qquad
-h_\nu=\operatorname*{arg\,min}_{h\gt 0}f_\nu(h)=\Big(\frac{4\nu^{2}}{v\iota}\Big)^{1/3},
+h_\nu=\arg\min_{h\gt 0}f_\nu(h)=\Big(\frac{4\nu^{2}}{v\iota}\Big)^{1/3},
 ```
 
 其中 $`v\iota`$ 衡量梯度噪声，$`\nu`$ 是 $`C_t`$ 每一步的漂移量。因此最优记忆取决于漂移速率。两种漂移速率相差 $`r`$ 倍时，最好的单一记忆至少在其中一种速率上比最优差 $`\mathsf m(r)\sim\frac23\,2^{-1/3}r^{2/9}`$ 倍，且 $`\mathsf m(10^3)\gt 2.5`$（命题 4.8）。
@@ -50,11 +50,11 @@ h_\nu=\operatorname*{arg\,min}_{h\gt 0}f_\nu(h)=\Big(\frac{4\nu^{2}}{v\iota}\Big
 
 ### 嵌套的多时间尺度状态
 
-设权重矩阵的梯度为 $`G_t\in\mathbb R^{m\times d}`$（$`d\le m`$）。STRATA 取秩 $`r_1\lt\cdots\lt r_K=R`$ 和记忆 $`\rho_1\gt\cdots\gt\rho_K`$，并把正交基 $`U=[U^{[1]},\dots,U^{[K]}]\in\mathbb R^{d\times R}`$ 分成若干块。前缀投影 $`P_k=\sum_{j\le k}U^{[j]}U^{[j]\top}`$ 张成嵌套子空间 $`\operatorname{range}P_1\subset\cdots\subset\operatorname{range}P_K`$；这条子空间链在块内旋转下保持不变，所以状态位于旗流形上，$`K=1`$ 时退化为单子空间方法所用的 Grassmann 流形。设 $`C_k`$ 是记忆 $`\rho_k`$ 下的协方差估计，STRATA 跟踪多时间尺度旗能量的极大点：
+设权重矩阵的梯度为 $`G_t\in\mathbb R^{m\times d}`$（$`d\le m`$）。STRATA 取秩 $`r_1\lt\cdots\lt r_K=R`$ 和记忆 $`\rho_1\gt\cdots\gt\rho_K`$，并把正交基 $`U=[U^{[1]},\dots,U^{[K]}]\in\mathbb R^{d\times R}`$ 分成若干块。前缀投影 $`P_k=\sum_{j\le k}U^{[j]}U^{[j]\top}`$ 张成嵌套子空间 $`\mathrm{range}\,P_1\subset\cdots\subset\mathrm{range}\,P_K`$；这条子空间链在块内旋转下保持不变，所以状态位于旗流形上，$`K=1`$ 时退化为单子空间方法所用的 Grassmann 流形。设 $`C_k`$ 是记忆 $`\rho_k`$ 下的协方差估计，STRATA 跟踪多时间尺度旗能量的极大点：
 
 ```math
-\Phi(U;C)=\sum_{k=1}^{K}\omega_k\operatorname{tr}\big(P_kC_k\big)
-=\sum_{j=1}^{K}\operatorname{tr}\big(U^{[j]\top}A_jU^{[j]}\big),
+\Phi(U;C)=\sum_{k=1}^{K}\omega_k\,\mathrm{tr}\big(P_kC_k\big)
+=\sum_{j=1}^{K}\mathrm{tr}\big(U^{[j]\top}A_jU^{[j]}\big),
 \qquad
 A_j=\sum_{k=j}^{K}\omega_kC_k ,
 ```
