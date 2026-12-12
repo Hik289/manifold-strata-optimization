@@ -38,7 +38,6 @@ dist/
 *.tar
 *.tar.gz
 /data/*
-!/data/scripts/
 /experiments/runs*/
 /experiments/smoke*/
 /experiments/logs/

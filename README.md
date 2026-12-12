@@ -314,8 +314,7 @@ manifold-strata-optimization/
 ├── configs/                 candidate settings of every comparison and the queue
 ├── results/                 metrics of the completed runs
 ├── docs/                    API, algorithm, experiment, and reproduction guides
-├── analysis/                independent checks of results and theory
-├── data/scripts/            data checks and gradient measurements
+├── analysis/                independent numerical checks of the theory
 └── tools/                   release checks and queue setup
 ```
 

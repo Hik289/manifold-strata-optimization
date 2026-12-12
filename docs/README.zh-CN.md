@@ -314,8 +314,7 @@ manifold-strata-optimization/
 ├── configs/                 各项比较的候选设置与任务队列
 ├── results/                 已完成运行的指标
 ├── docs/                    API、算法、实验与复现说明
-├── analysis/                对结果和理论的独立检查
-├── data/scripts/            数据检查与梯度测量
+├── analysis/                对理论的独立数值检查
 └── tools/                   发布检查与队列设置
 ```
 
