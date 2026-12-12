@@ -1,9 +1,9 @@
-"""判别实验: D_perp 假设(implementation) vs eps 假设(我的 TRACE)。
-4 组对照, 各 600 步 MNIST STRATA lr=3e-3, 报 maxgn + test_acc + 是否崩。
-- baseline: a_perp=0.2, eps=1e-8  (已知崩)
-- INTERVENE a_perp=0, eps=1e-8    (测 D_perp: 若修好=D_perp因果)
-- eps=1e-6, a_perp=0.2            (测 eps: 若修好=eps因果)
-- eps=1e-6, a_perp=0             (两个都关, 对照)
+"""Find the cause of the MNIST divergence: the residual direction D_perp or the small eps.
+Four 600-step runs of STRATA on MNIST (lr=3e-3); each reports the largest gradient norm, the test accuracy, and whether the run diverged.
+- baseline: a_perp=0.2, eps=1e-8  (diverges)
+- a_perp=0, eps=1e-8              (tests D_perp: if this run is stable, D_perp is the cause)
+- eps=1e-6, a_perp=0.2            (tests eps: if this run is stable, eps is the cause)
+- eps=1e-6, a_perp=0              (both changes, control)
 """
 from pathlib import Path
 import sys; sys.path.insert(0, ".")
@@ -44,7 +44,7 @@ def run(a_perp, eps, tag, steps=600):
     crashed = maxgn > 100 or not torch.isfinite(loss).item()
     print(f"[{tag}] a_perp={a_perp} eps={eps:.0e}: maxgn={maxgn:.3g} test={cor/tot:.4f} {'CRASH' if crashed else 'OK'}", flush=True)
 
-run(0.2, 1e-8, "baseline(原)")
-run(0.0, 1e-8, "INTERVENE a_perp=0 (测D_perp)")
-run(0.2, 1e-6, "eps=1e-6 (测eps)")
+run(0.2, 1e-8, "baseline")
+run(0.0, 1e-8, "a_perp=0 (tests D_perp)")
+run(0.2, 1e-6, "eps=1e-6 (tests eps)")
 run(0.0, 1e-6, "both off")

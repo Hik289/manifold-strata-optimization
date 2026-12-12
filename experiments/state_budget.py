@@ -1,7 +1,7 @@
-"""Optimizer-state 标量预算统计 (README §3.12)。
+"""Count the scalars in the state of each optimizer (paper Eq. (10)).
 
-用于 matched optimizer-state budget 对齐的量化说明。只统计 2D 矩阵参数上
-低秩方法维护的额外状态; 1D/bias/norm 参数各方法都走标准 AdamW (相同), 单列。
+Quantifies the matched optimizer-state budgets. Only the extra state that the low-rank methods keep for 2-D matrix
+parameters is counted; 1-D, bias, and normalization parameters use standard AdamW in every method and are listed separately.
 
 November revision: counts all persistent tensor categories, including fixed
 probes Omega and EMA sketches Y. The Independent baseline also caches an
@@ -17,8 +17,8 @@ import torch.nn as nn
 
 
 def _matrix_shapes(model, R):
-    """列出走低秩分支的矩阵 (min>R) 的 (work_rows=max, d=min, numel)。
-    conv-2D 化: 4D conv [out,in,kh,kw] 视作 2D [out, in*kh*kw] (implementation 约定)。
+    """List the matrices that use the low-rank branch (min > R) as (work_rows=max, d=min, numel).
+    Convolutions as matrices: a 4-D kernel [out,in,kh,kw] counts as 2-D [out, in*kh*kw].
     """
     shapes = []
     for p in model.parameters():
@@ -34,14 +34,14 @@ def _matrix_shapes(model, R):
 
 
 def budget_report(model, R, ranks, K, p, seed_note=""):
-    """返回各方法 optimizer-state 标量总数 (仅 2D 矩阵分支) 的字典。"""
+    """Return a dict with the total number of optimizer-state scalars of each method (2-D matrix branch only)."""
     shapes = _matrix_shapes(model, R)
     full_adamw = 0
     galore = 0
     single_g = 0
     indep_g = 0
     strata = 0
-    # 独立块秩
+    # Rank of each independent block
     qs = [ranks[0]] + [ranks[k] - ranks[k - 1] for k in range(1, K)]
     sum_rk_plus_p = sum(ranks[k] + p for k in range(K))  # legacy nominal width; actual widths capped below
     for work_rows, d, mn in shapes:

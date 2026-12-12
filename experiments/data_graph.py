@@ -1,12 +1,12 @@
-"""ogbn-arxiv 数据加载 (从 raw CSV, 无 ogb/PyG 依赖)。
+"""ogbn-arxiv data loading from the raw CSV files (no ogb/PyG dependency).
 
-数据: ./data/raw/ogb/ogbn_arxiv/raw/*.csv.gz
-- node-feat.csv.gz: (169343, 128) 节点特征
-- edge.csv.gz: (1166243, 2) 有向边
-- node-label.csv.gz: (169343, 1) 40 类
-- split/time/{train,valid,test}.csv.gz: 官方时间划分索引
+Data: ./data/raw/ogb/ogbn_arxiv/raw/*.csv.gz
+- node-feat.csv.gz: (169343, 128) node features
+- edge.csv.gz: (1166243, 2) directed edges
+- node-label.csv.gz: (169343, 1) 40 classes
+- split/time/{train,valid,test}.csv.gz: indices of the official time-based split
 
-返回 GPU 张量 + 对称归一化邻接 (GraphSAGE mean 聚合用 D^-1 A)。
+Returns GPU tensors and the symmetrized adjacency, normalized as D^-1 A for GraphSAGE mean aggregation.
 """
 
 from __future__ import annotations
@@ -25,7 +25,7 @@ def _load_csv_gz(path, dtype=np.float32):
 
 
 def load_arxiv(data_root, device="cuda", cache=True):
-    """返回 dict: x, y, train_idx, val_idx, test_idx, adj_indices, adj_values, n, feat_dim, n_cls。"""
+    """Return a dict: x, y, train_idx, val_idx, test_idx, adj_indices, adj_values, n, feat_dim, n_cls."""
     raw = os.path.join(data_root, "raw/ogb/ogbn_arxiv/raw")
     split = os.path.join(data_root, "raw/ogb/ogbn_arxiv/split/time")
     cache_path = os.path.join(data_root, "arxiv_cache.pt")
@@ -54,12 +54,12 @@ def load_arxiv(data_root, device="cuda", cache=True):
     edge = d["edge"]
     n = x.shape[0]
 
-    # 无向化 + 自环, 构造 D^-1 A (mean 聚合)
+    # Make the graph undirected and add self-loops, then build D^-1 A (mean aggregation)
     src = torch.cat([edge[:, 0], edge[:, 1], torch.arange(n)])
     dst = torch.cat([edge[:, 1], edge[:, 0], torch.arange(n)])
-    idx = torch.stack([dst, src], dim=0)  # (2, E'), 行=目标 列=源 → A[dst,src]
+    idx = torch.stack([dst, src], dim=0)  # (2, E'), row = target, column = source -> A[dst, src]
     deg = torch.zeros(n).scatter_add_(0, dst, torch.ones(dst.shape[0]))
-    vals = 1.0 / deg[dst].clamp(min=1.0)  # D^-1 归一
+    vals = 1.0 / deg[dst].clamp(min=1.0)  # D^-1 normalization
 
     out = {
         "x": x.to(device),
@@ -75,7 +75,7 @@ def load_arxiv(data_root, device="cuda", cache=True):
 
 
 def spmm(adj_idx, adj_val, m, x):
-    """稀疏 D^-1 A @ x。adj_idx (2,E) [dst,src], adj_val (E,), x (n,f)。"""
+    """Sparse D^-1 A @ x. adj_idx (2,E) [dst,src], adj_val (E,), x (n,f)."""
     dst, src = adj_idx[0], adj_idx[1]
     msg = x[src] * adj_val.unsqueeze(1)
     out = torch.zeros(m, x.shape[1], dtype=x.dtype, device=x.device)

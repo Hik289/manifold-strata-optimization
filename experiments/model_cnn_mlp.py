@@ -1,10 +1,10 @@
-"""CNN (ResNet-18) + MLP models for CIFAR/MNIST benchmark。
+"""CNN (ResNet-18) and MLP models for the CIFAR/MNIST benchmarks.
 
-conv-2D 化约定 (implementation 科学约束, GaLore 标准):
-ResNet conv 权重是 4D [out, in, kh, kw]。为让旗/低秩结构作用其上, 优化器把它
-reshape 成 2D [out, in*kh*kw] 后走旗分支。这个 reshape 在 optimizer 里做 (见
-strata_adamw/baselines 的 _is_flag_param + reshape 逻辑), 模型定义不变。
-MLP 天然全 2D (Linear)。
+Convolutions as matrices (the GaLore convention):
+ResNet convolution weights are 4-D [out, in, kh, kw]. So that the flag/low-rank structure acts on them, the optimizer
+reshapes them to 2-D [out, in*kh*kw] for the flag branch. The reshape happens inside the optimizer (see
+_as_matrix in strata_pkg/strata_adamw.py); the model definitions are unchanged.
+MLPs are 2-D throughout (Linear layers).
 """
 
 from __future__ import annotations
@@ -15,7 +15,7 @@ import torch.nn.functional as F
 
 
 # --------------------------------------------------------------------------- #
-# ResNet-18 (CIFAR 版: 3x3 stem, 无 maxpool)
+# ResNet-18 (CIFAR variant: 3x3 stem, no max pooling)
 # --------------------------------------------------------------------------- #
 class BasicBlock(nn.Module):
     expansion = 1

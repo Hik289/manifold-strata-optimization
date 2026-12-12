@@ -1,8 +1,8 @@
-"""Compact ViT for CIFAR-100 (32x32)。
+"""Compact ViT for CIFAR-100 (32x32).
 
-选 ViT 而非 ResNet: 主体全为 2D 矩阵参数 (attn qkv/proj, MLP fc), STRATA 旗结构
-能充分参与更新; conv-stem 仅 patch embedding。这样 H3 的 INTERVENE (旗 vs 单层)
-差异能干净归因到旗结构。
+A ViT rather than a ResNet: almost all of its parameters are 2-D matrices (attention qkv/proj, MLP fc), so the STRATA
+flag state takes part in nearly every update; the conv stem is only the patch embedding. Differences between a flag
+and a single subspace can then be attributed cleanly to the flag structure.
 """
 
 from __future__ import annotations
@@ -73,7 +73,7 @@ class Block(nn.Module):
 
 
 class CompactViT(nn.Module):
-    """~2.7M 参数, dim=256, depth=6, heads=4, patch=4。"""
+    """About 2.7M parameters, dim=256, depth=6, heads=4, patch=4."""
 
     def __init__(self, img_size=32, patch=4, in_ch=3, num_classes=100,
                  dim=256, depth=6, heads=4, mlp_ratio=4.0, drop=0.1):

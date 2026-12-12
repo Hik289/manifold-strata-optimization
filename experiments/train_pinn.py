@@ -1,12 +1,12 @@
-"""STRATA wave2 SciML 任务: Burgers PINN, 2000 epochs, 纯 PyTorch。
+"""Earlier scientific-ML task: Burgers PINN, 2000 epochs, plain PyTorch.
 
 Burgers: u_t + u·u_x = ν·u_xx,  ν=0.01/π,  x∈[-1,1], t∈[0,1]
 IC: u(0,x) = -sin(πx);  BC: u(t,±1)=0
-PINN MLP: [2] -> 4×[hidden] -> [1], tanh。hidden 层是 2D 矩阵 → STRATA 旗分支。
-metric: 相对 L2 (对参考解); 每 epoch 全量日志 + 全轨迹 δ_nest。
+PINN MLP: [2] -> 4×[hidden] -> [1], tanh. The hidden layers are 2-D matrices and use the STRATA flag branch.
+Metric: relative L2 error against a reference solution; full logs every epoch and δ_nest along the whole trajectory.
 
-参考解: 用细网格有限差分预生成 (scipy 不需要, 自实现 Cole-Hopf 或 FD)。
-这里用 Cole-Hopf 解析近似作为参考 (Burgers ν 小时的标准做法)。
+Reference solution: explicit finite differences on a fine grid (_fd_reference), implemented here without scipy.
+The Cole-Hopf transform gives the classical exact solution, but its integral is too sharp to evaluate for small ν.
 """
 
 from __future__ import annotations
@@ -49,21 +49,21 @@ def count_params(model):
 
 
 def cole_hopf_reference(nx=256, nt=100):
-    """Cole-Hopf 变换求 Burgers 参考解 (ν=0.01/π, IC=-sin(πx))。
-    返回 (X, T, U_ref) 网格。用数值积分算 Cole-Hopf。
+    """Burgers reference solution via the Cole-Hopf transform (ν=0.01/π, IC=-sin(πx)).
+    Returns the grid (X, T, U_ref), with the Cole-Hopf integral evaluated numerically.
     """
     x = np.linspace(-1, 1, nx)
     t = np.linspace(0, 1, nt)
     # Cole-Hopf: u = -2ν φ_x/φ, φ = ∫ exp(-(x-y)^2/(4νt) - cos(πy)/(2πν)) dy
-    # 小 ν 下积分尖锐, 用高斯-埃尔米特近似较难; 改用细网格 FD 时间推进作为参考。
+    # For small ν the integral is sharp and Gauss-Hermite quadrature is difficult; fine-grid FD time stepping is the reference instead.
     return _fd_reference(nx, nt)
 
 
 def _fd_reference(nx=512, nt_out=100):
-    """有限差分参考解 (细网格显式推进, upwind 平流 + 中心扩散, 输出 nt_out 时间切片)。"""
+    """Finite-difference reference solution (explicit stepping on a fine grid, upwind advection and central diffusion; returns nt_out time slices)."""
     xf = np.linspace(-1, 1, nx)
     dx = xf[1] - xf[0]
-    # CFL: 扩散 dt<dx²/2ν, 平流 dt<dx/max|u|. 取保守系数。
+    # CFL: diffusion dt < dx²/2ν, advection dt < dx/max|u|; conservative factors are used.
     dt = min(0.2 * dx * dx / NU, 0.4 * dx)
     steps = int(1.0 / dt) + 1
     dt = 1.0 / steps
@@ -76,7 +76,7 @@ def _fd_reference(nx=512, nt_out=100):
     for s in range(1, steps + 1):
         uxx = np.zeros_like(u)
         uxx[1:-1] = (u[2:] - 2 * u[1:-1] + u[:-2]) / (dx * dx)
-        # upwind 平流: f=u²/2, 通量分裂按 u 符号
+        # Upwind advection: flux f = u²/2, split by the sign of u
         ux_up = np.zeros_like(u)
         pos = u[1:-1] > 0
         back = (u[1:-1] - u[:-2]) / dx
@@ -105,7 +105,7 @@ def main():
     ap.add_argument("--wd", type=float, default=0.0)
     ap.add_argument("--hidden", type=int, default=128)
     ap.add_argument("--depth", type=int, default=4)
-    ap.add_argument("--n_col", type=int, default=10000, help="配点数")
+    ap.add_argument("--n_col", type=int, default=10000, help="number of collocation points")
     ap.add_argument("--R", type=int, default=32)
     ap.add_argument("--xi", type=float, default=1e-3)
     ap.add_argument("--tau", type=int, default=50)
@@ -127,7 +127,7 @@ def main():
     os.makedirs(args.out, exist_ok=True)
     device = args.device
 
-    # 参考解
+    # Reference solution
     xf, tgrid, Uref = _fd_reference(nx=256, nt_out=100)
     Xr, Tr = np.meshgrid(xf, tgrid)
     ref_x = torch.tensor(Xr.reshape(-1, 1), dtype=torch.float32, device=device)
@@ -147,15 +147,15 @@ def main():
         prog = (epoch - args.warmup) / max(1, args.epochs - args.warmup)
         return 0.5 * args.lr * (1 + math.cos(math.pi * prog))
 
-    # 固定配点 (seed 决定)
+    # Fixed collocation points (determined by the seed)
     g = torch.Generator().manual_seed(args.seed)
     x_col = (torch.rand(args.n_col, 1, generator=g) * 2 - 1).to(device).requires_grad_(True)
     t_col = torch.rand(args.n_col, 1, generator=g).to(device).requires_grad_(True)
-    # IC 点
+    # Initial-condition points
     x_ic = (torch.rand(500, 1, generator=g) * 2 - 1).to(device)
     t_ic = torch.zeros(500, 1, device=device)
     u_ic = -torch.sin(math.pi * x_ic)
-    # BC 点
+    # Boundary-condition points
     t_bc = torch.rand(500, 1, generator=g).to(device)
     x_bc = torch.cat([torch.full((250, 1), -1.0), torch.full((250, 1), 1.0)]).to(device)
 

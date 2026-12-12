@@ -1,11 +1,11 @@
-"""G2 第二任务: 多频 1D Poisson PINN (与 Burgers 不同方程, 天然多尺度)。
+"""Earlier second PINN task: multi-frequency 1-D Poisson (a different equation from Burgers, naturally multiscale).
 
 -u''(x) = f(x),  x∈[0,1],  u(0)=u(1)=0
-解析解: u(x) = sin(π x) + 0.1 sin(8π x) + 0.02 sin(24π x)   (低+中+高频三尺度)
+Exact solution: u(x) = sin(π x) + 0.1 sin(8π x) + 0.02 sin(24π x)   (three scales: low, middle, and high frequency)
 => f(x) = π²sin(πx) + 0.1·(8π)²sin(8πx) + 0.02·(24π)²sin(24πx)
 
-三个频率成分 = 天然多时间尺度, 是 STRATA 嵌套旗设计动机的第二个独立验证。
-复用 train.py optimizer builder + collect_strata_diagnostics。
+The three frequency components give a natural multi-timescale structure, an independent check of the nested-flag design.
+Reuses the optimizer builder and collect_strata_diagnostics of train.py.
 """
 
 from __future__ import annotations
@@ -26,7 +26,7 @@ from state_budget import budget_report  # noqa: E402
 from train import build_optimizer, collect_strata_diagnostics  # noqa: E402
 
 JST = timezone(timedelta(hours=9))
-FREQS = [(1.0, 1.0), (8.0, 0.1), (24.0, 0.02)]  # (k, amp): 低/中/高频
+FREQS = [(1.0, 1.0), (8.0, 0.1), (24.0, 0.02)]  # (k, amp): low / middle / high frequency
 
 
 def u_exact(x):

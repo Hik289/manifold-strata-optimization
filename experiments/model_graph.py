@@ -1,7 +1,7 @@
-"""GraphSAGE (mean aggregator) for ogbn-arxiv, 纯 PyTorch 实现 (无 PyG)。
+"""GraphSAGE (mean aggregator) for ogbn-arxiv in plain PyTorch (no PyG).
 
-每层: h' = ReLU( BN( W_self·h + W_neigh·(D^-1 A·h) ) )
-权重矩阵 W_self/W_neigh 是 2D 矩阵参数 (hidden×hidden), 走 STRATA 旗流形分支。
+Each layer: h' = ReLU( BN( W_self·h + W_neigh·(D^-1 A·h) ) )
+The weight matrices W_self/W_neigh are 2-D (hidden×hidden) and use the STRATA flag-manifold branch.
 """
 
 from __future__ import annotations

@@ -1,4 +1,4 @@
-"""CIFAR-100 数据加载 (在 training host 上下载, seed=42)。"""
+"""CIFAR-100 data loading (downloaded on the training host, seed=42)."""
 
 from __future__ import annotations
 
@@ -12,8 +12,8 @@ CIFAR100_STD = (0.2673, 0.2564, 0.2762)
 
 
 def get_cifar100_loaders(data_dir, batch_size=256, num_workers=4, val_split=5000, seed=42):
-    """返回 (train_loader, val_loader, test_loader)。
-    从官方 train 划出 val_split 作为验证集 (选超参用); test 仅最终画图。
+    """Return (train_loader, val_loader, test_loader).
+    The validation set is split off the official training set (used to select hyperparameters); the test set is used only for the final plots.
     """
     train_tf = T.Compose([
         T.RandomCrop(32, padding=4),
@@ -37,7 +37,7 @@ def get_cifar100_loaders(data_dir, batch_size=256, num_workers=4, val_split=5000
     train_idx = perm[val_split:].tolist()
 
     train_sub = torch.utils.data.Subset(full_train, train_idx)
-    val_sub = torch.utils.data.Subset(full_train_eval, val_idx)  # val 用 eval transform
+    val_sub = torch.utils.data.Subset(full_train_eval, val_idx)  # the validation subset uses the evaluation transform
 
     train_loader = DataLoader(train_sub, batch_size=batch_size, shuffle=True,
                               num_workers=num_workers, pin_memory=True, drop_last=True,

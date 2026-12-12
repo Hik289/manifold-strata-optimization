@@ -1,10 +1,10 @@
-"""STRATA: Multi-Scale Manifold Optimization with Nested Gradient Subspaces.
+"""STRATA: Nested Multi-Timescale Subspaces for Memory-Efficient Adaptive Optimization.
 
-包结构:
-- geometry: 旗流形几何原语 (投影 / 水平梯度 / retraction / Procrustes / Nyström)
-- strata_adamw: STRATA-AdamW 主优化器 (README §3)
+Modules:
+- geometry: flag-manifold primitives (projectors, horizontal gradient, retraction, Procrustes, Nyström)
+- strata_adamw: the STRATA-AdamW optimizer (paper Algorithm 1)
 - baselines: GaLore / Single-Grassmann / Independent-Grassmann
-- hooks: §5.3 全量日志诊断钩子 (principal angles / nesting gap / level energy / recon error)
+- diagnostics: diagnostic quantities for training logs (principal angles, nesting gap, level energy, reconstruction error)
 """
 
 from . import geometry  # noqa: F401

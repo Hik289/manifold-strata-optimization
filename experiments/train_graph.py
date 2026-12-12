@@ -1,7 +1,7 @@
-"""STRATA wave2 图任务训练: ogbn-arxiv / GraphSAGE, 全批节点分类。
+"""Earlier graph task: ogbn-arxiv with GraphSAGE, full-batch node classification.
 
-复用 train.py 的 optimizer builder + collect_strata_diagnostics (全轨迹 δ_nest)。
-judge 同 wave1: 末端 100ep 均值 STRATA vs Single-Grassmann vs GaLore vs AdamW。
+Reuses the optimizer builder and collect_strata_diagnostics of train.py (δ_nest along the trajectory).
+Metric as in train.py: mean over the last 100 epochs, for STRATA, Single-Grassmann, GaLore, and AdamW.
 """
 
 from __future__ import annotations

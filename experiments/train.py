@@ -1,10 +1,10 @@
-"""STRATA RUNNING-wave1 主训练脚本 (CIFAR-100 / CompactViT)。
+"""Earlier STRATA training script: CIFAR-100 with a CompactViT.
 
-支持: adamw / galore / single_grassmann / independent_grassmann / strata
-§5.3 全量日志: 每 epoch train/val/test loss+acc, lr, grad norm, level energy,
-peak mem, wall-clock; 每 flag update: δ_nest, principal angle, level energy, 内外层漂移。
+Optimizers: adamw / galore / single_grassmann / independent_grassmann / strata
+Full logs: per epoch, train/val/test loss and accuracy, learning rate, gradient norm, level energy,
+peak memory, and wall-clock time; per flag update, δ_nest, principal angles, level energy, and drift of the inner and outer levels.
 
-用法:
+Usage:
     python train.py --method strata --epochs 1000 --R 64 --out runs/strata
 """
 
@@ -36,10 +36,10 @@ JST = timezone(timedelta(hours=9))
 
 
 def build_optimizer(method, model, args):
-    """构造 optimizer。所有低秩方法 matched max rank R + 相同 lr/wd。"""
+    """Build the optimizer. All low-rank methods use the same maximum rank R and the same lr/wd."""
     R = args.R
-    ranks = [R // 4, R // 2, R]         # EDA 建议 (R/4, R/2, R)
-    rhos = [0.999, 0.98, 0.9]           # EDA 建议
+    ranks = [R // 4, R // 2, R]         # nested ranks (R/4, R/2, R), as in the paper
+    rhos = [0.999, 0.98, 0.9]           # covariance memories, as in the paper
     K = len(ranks)
     common = dict(lr=args.lr, weight_decay=args.wd, seed=args.seed)
     params = model.parameters()
@@ -58,8 +58,8 @@ def build_optimizer(method, model, args):
                                          xi=args.xi, tau=args.tau, gamma=1e-6, p=args.p,
                                          **common), {"ranks": ranks}
     if method == "strata":
-        # 内层漂移极小 (EDA) => 内层可更长 τ / 更小 ξ。这里用统一 τ/ξ 起步,
-        # 层间学习率差 a_ks 设非平凡值以保证 Γᵃ>0 (Corollary 18.3: 否则旗几何不参与更新)
+        # The inner level drifts very little, so it could use a longer τ or a smaller ξ; we start from one shared τ/ξ.
+        # Unequal block weights a_ks let the nested structure of the flag shape the update.
         a_ks = list(args.a_ks) if args.a_ks else [1.0, 1.0, 1.0]
         return STRATAAdamW(params, lr=args.lr, ranks=ranks, rhos=rhos,
                            beta1s=[0.9, 0.9, 0.9], beta2s=[0.999, 0.999, 0.999],
@@ -82,31 +82,31 @@ def evaluate(model, loader, device, criterion):
     return loss_sum / total, correct / total
 
 
-_NULL_CACHE = {}  # (n, *ranks) -> 随机零假设 δ_nest (只依赖维度, 全程复用)
+_NULL_CACHE = {}  # (n, *ranks) -> δ_nest under the random null (depends only on the dimensions; reused for the whole run)
 
 
 def collect_strata_diagnostics(optimizer, ranks, prev_state):
-    """从 STRATA/Grassmann optimizer 抽取 §5.3 hook 7-10 全量诊断。
+    """Collect the flag diagnostics of a STRATA or Grassmann optimizer.
 
-    prev_state: dict[pid -> {"cum": [累计基...], "inc": [增量块...]}], 用于算漂移。
-    返回 (stats, new_state)。
+    prev_state: dict[pid -> {"cum": [cumulative bases...], "inc": [incremental blocks...]}], used to compute the drift.
+    Returns (stats, new_state).
 
-    加固 (RUNNING-wave1 授权):
-    - hook 8 显式 principal-angle 漂移: 每层【增量块】U^[k](t) vs U^[k](t-1) 的 max 主角
-      (度)。这是 H2 内外层 10-45× 分离 + §4.8 δ_t/e_track 的直接数据源。用增量块而非
-      累计基, 因累计基内层⊂外层不独立。
-    - level_energy None 兜底: 能量塌到~0 如实记为实测极小数值 + collapse flag,
-      不丢 None (对应失败判据 §11.2-3 中间层能量≈0, 有据可查)。
-    - Frobenius 投影漂移 ‖P_k(t)-P_k(t-1)‖_F 保留 (累计基, 与旧口径兼容)。
+    Details:
+    - Principal-angle drift: the largest principal angle between the incremental block U^[k](t) and U^[k](t-1)
+      (degrees) of each level, which measures how fast the inner and outer levels move. Incremental blocks are used
+      instead of cumulative bases, because the inner cumulative subspaces are contained in the outer ones.
+    - Level energy: an energy that collapses to ~0 is recorded as the measured small value with a collapse flag,
+      never as None, so that a collapsed level stays visible in the logs.
+    - The Frobenius drift ‖P_k(t)-P_k(t-1)‖_F of the cumulative projectors is kept for compatibility with earlier logs.
     """
     K = len(ranks)
     nesting_gaps, orthos = [], []
     level_energies = [[] for _ in range(K)]
-    frob_drifts = [[] for _ in range(K)]       # 累计投影 Frobenius 漂移
-    angle_drifts = [[] for _ in range(K)]      # 增量块 principal-angle 漂移 (度)
-    energy_collapse = [0 for _ in range(K)]    # 各层能量塌陷计数
-    indep_dnest = []                            # implementation#1: 独立最优子空间 δ_nest
-    indep_dnest_norm = []                       # δ_nest / 随机零假设 (归一, <1 = 有嵌套结构)
+    frob_drifts = [[] for _ in range(K)]       # Frobenius drift of the cumulative projectors
+    angle_drifts = [[] for _ in range(K)]      # principal-angle drift of the incremental blocks (degrees)
+    energy_collapse = [0 for _ in range(K)]    # number of energy collapses per level
+    indep_dnest = []                            # δ_nest of the independently optimal subspaces
+    indep_dnest_norm = []                       # δ_nest / random null (normalized; < 1 indicates nesting)
     ENERGY_FLOOR = 1e-8
     new_state = {}
     for group in optimizer.param_groups:
@@ -123,15 +123,15 @@ def collect_strata_diagnostics(optimizer, ranks, prev_state):
             if slices is not None:
                 inc = [U[:, slices[k]].detach().clone() for k in range(K)]
             else:
-                # baseline (Single-Grassmann K=1 / Independent) 无 slices: 用累计块近似
+                # Baselines (Single-Grassmann K=1 / Independent) have no slices: approximate with cumulative blocks
                 inc = cum
             nesting_gaps.append(diag.nesting_gap(cum))
             R = U.shape[1]
             orthos.append(float((U.t() @ U - torch.eye(R, dtype=U.dtype, device=U.device)).norm()))
 
-            # implementation#1: 大尺度 δ_nest —— 从多尺度 sketch 恢复各尺度独立最优子空间
-            # V̂_k=Top_{r_k}(C̃_k), 算它们之间的嵌套缺口 (不是 STRATA 内部旗恒 0 的那个)。
-            # 仅 STRATA 有多尺度 Y/Omega (K 个); baseline 跳过。
+            # Large-scale δ_nest: recover the independently optimal subspace of each timescale from the multi-timescale sketches,
+            # V̂_k = Top_{r_k}(C̃_k), and measure the nesting gap between them (not the gap of STRATA's own flag, which is zero).
+            # Only STRATA keeps K multi-timescale sketches Y/Omega; the baselines skip this.
             Ys = st.get("Y", None)
             Oms = st.get("Omega", None)
             if isinstance(Ys, list) and len(Ys) == K and isinstance(Oms, list):
@@ -140,7 +140,7 @@ def collect_strata_diagnostics(optimizer, ranks, prev_state):
                     Cs = [diag._ctilde_from_sketch(Ys[k], Oms[k], gamma) for k in range(K)]
                     dn, _, _ = diag.independent_nesting_gap(Cs, ranks)
                     indep_dnest.append(dn)
-                    # 随机零假设只依赖 (ranks, n) 与实际数据无关 → 按 n 缓存, 避免每矩阵重算
+                    # The random null depends only on (ranks, n), not on the data, so it is cached by n instead of recomputed per matrix
                     n_dim = U.shape[0]
                     ck = (n_dim,) + tuple(ranks)
                     if ck not in _NULL_CACHE:
@@ -152,7 +152,7 @@ def collect_strata_diagnostics(optimizer, ranks, prev_state):
                 except Exception:
                     pass
 
-            # level energy (None 兜底为实测极小值 + collapse flag)
+            # Level energy (a collapsed energy is recorded as the measured small value with a collapse flag)
             le = st.get("last_stats", {}).get("level_energy", None)
             for k in range(K):
                 if le is not None and k < len(le) and le[k] is not None:
@@ -163,7 +163,7 @@ def collect_strata_diagnostics(optimizer, ranks, prev_state):
                 if val < ENERGY_FLOOR:
                     energy_collapse[k] += 1
 
-            # 漂移 (需上一次 state)
+            # Drift (needs the previous state)
             if pid in prev_state:
                 pcum = prev_state[pid]["cum"]
                 pinc = prev_state[pid]["inc"]
@@ -171,7 +171,7 @@ def collect_strata_diagnostics(optimizer, ranks, prev_state):
                     Pk_now = cum[k] @ cum[k].t()
                     Pk_prev = pcum[k] @ pcum[k].t()
                     frob_drifts[k].append(float((Pk_now - Pk_prev).norm()))
-                    # principal angle (增量块, 度): max 主角
+                    # Principal angle of the incremental block (degrees): the largest angle
                     try:
                         ang = diag.principal_angles(inc[k], pinc[k])
                         angle_drifts[k].append(float(ang.max()) * 180.0 / math.pi)
@@ -184,8 +184,8 @@ def collect_strata_diagnostics(optimizer, ranks, prev_state):
     stats = {
         "nesting_gap_mean": _mean(nesting_gaps),
         "orthogonality_mean": _mean(orthos),
-        "indep_dnest_mean": _mean(indep_dnest),            # implementation#1: 独立最优 δ_nest
-        "indep_dnest_norm_mean": _mean(indep_dnest_norm),  # /随机零假设 (<1=有嵌套结构)
+        "indep_dnest_mean": _mean(indep_dnest),            # δ_nest of the independently optimal subspaces
+        "indep_dnest_norm_mean": _mean(indep_dnest_norm),  # divided by the random null (< 1 indicates nesting)
         "level_energy_mean": [_mean(level_energies[k]) for k in range(K)],
         "level_energy_collapse_count": energy_collapse,
         "layer_frob_drift_mean": [_mean(frob_drifts[k]) for k in range(K)],
@@ -216,8 +216,8 @@ def main():
     ap.add_argument("--data_dir", default=str(Path(__file__).resolve().parents[1] / 'data'))
     ap.add_argument("--out", required=True)
     ap.add_argument("--device", default="cuda")
-    ap.add_argument("--flag_log_every", type=int, default=10, help="每多少 epoch 存一次 flag 诊断")
-    ap.add_argument("--max_minutes", type=float, default=0, help=">0 时用于 timing 试跑早停")
+    ap.add_argument("--flag_log_every", type=int, default=10, help="save flag diagnostics every this many epochs")
+    ap.add_argument("--max_minutes", type=float, default=0, help="if > 0, stop early after this many minutes (for timing runs)")
     args = ap.parse_args()
 
     torch.manual_seed(args.seed)
@@ -277,7 +277,7 @@ def main():
                 out = model(x)
                 loss = criterion(out, y)
                 loss.backward()
-                gn = torch.nn.utils.clip_grad_norm_(model.parameters(), 1e9)  # 只测不裁
+                gn = torch.nn.utils.clip_grad_norm_(model.parameters(), 1e9)  # measure only, no clipping
                 optimizer.step()
                 train_loss_sum += loss.item() * x.size(0)
                 train_n += x.size(0)
@@ -297,7 +297,7 @@ def main():
                 "grad_norm": gnorm_sum / max(1, gnorm_cnt),
                 "epoch_time_s": ep_time, "peak_mem_gb": peak_mem,
             }
-            # flag 诊断 (每 flag_log_every epoch)
+            # Flag diagnostics (every flag_log_every epochs)
             if is_flaglike and (epoch % args.flag_log_every == 0 or epoch == args.epochs - 1):
                 fstats, prev_state = collect_strata_diagnostics(optimizer, ranks, prev_state)
                 rec["flag_diag"] = fstats
@@ -310,7 +310,7 @@ def main():
                       f"peak={peak_mem:.2f}GB t={ep_time:.1f}s", flush=True)
 
             if args.max_minutes > 0 and (time.time() - t_start) / 60 > args.max_minutes:
-                print(f"[TIMING] 到达 {args.max_minutes} 分钟, 早停于 epoch {epoch}", flush=True)
+                print(f"[TIMING] reached {args.max_minutes} minutes, stopping early at epoch {epoch}", flush=True)
                 meta["timing_stop_epoch"] = epoch
                 break
 

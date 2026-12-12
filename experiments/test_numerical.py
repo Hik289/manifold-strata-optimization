@@ -1,10 +1,10 @@
-"""STRATA §10 全部 12 组数值单元测试 (anchor_1) + §10.9/anchor_4 K=1 逐步等价。
+"""All 12 numerical unit tests of STRATA, plus a stricter step-by-step K=1 equivalence test (test_anchor4).
 
-每组 test 报告: 实测数值 (measured) vs 阈值 (threshold) vs 通过与否 (passed)。
-全部用 float64 + CPU, 小 synthetic 张量, seed=42。
+Each test reports the measured value, the threshold, and whether it passed.
+All tests use float64 on the CPU, small synthetic tensors, and seed=42.
 
-运行:
-    python test_numerical.py            # 打印 + 写 experiments/unittest_report.json
+Usage:
+    python test_numerical.py            # prints the results and writes experiments/unittest_report.json
 """
 
 from __future__ import annotations
@@ -44,29 +44,29 @@ def record(test_id, name, measured, threshold, passed, extra=None):
     status = "PASS" if passed else "FAIL"
     mstr = measured if isinstance(measured, str) else f"{measured:.3e}"
     tstr = threshold if isinstance(threshold, str) else f"{threshold:.1e}"
-    print(f"[{status}] §{test_id} {name}: measured={mstr}  threshold={tstr}")
+    print(f"[{status}] Test {test_id:>2}: {name}: measured={mstr}  threshold={tstr}")
     return passed
 
 
 def make_flag_basis(d, ranks, seed=SEED):
-    """构造一个合法旗基 U ∈ St(d,R)。"""
+    """Construct a valid flag basis U ∈ St(d,R)."""
     g = torch.Generator().manual_seed(seed)
     return _init_flag_basis(d, ranks[-1], g, torch.float64, torch.device("cpu"))
 
 
 # ==========================================================================
-# §10.1 正交性  ‖U^T U - I‖_F < 1e-5
+# Test 1, orthogonality:  ‖U^T U - I‖_F < 1e-5
 # ==========================================================================
 def test_10_1():
     d, ranks = 40, [8, 16, 24]
     U = make_flag_basis(d, ranks)
     R = ranks[-1]
     err = float((U.t() @ U - torch.eye(R)).norm())
-    record("10.1", "orthogonality ‖UᵀU−I‖_F", err, 1e-5, err < 1e-5)
+    record("1", "orthogonality ‖UᵀU−I‖_F", err, 1e-5, err < 1e-5)
 
 
 # ==========================================================================
-# §10.2 嵌套性  ‖(I - P_{k+1}) P_k‖_F < 1e-5
+# Test 2, nesting:  ‖(I - P_{k+1}) P_k‖_F < 1e-5
 # ==========================================================================
 def test_10_2():
     d, ranks = 40, [8, 16, 24]
@@ -79,11 +79,11 @@ def test_10_2():
         Pk1 = geo.cumulative_projection(U, ranks, k + 1)
         err = float(((I - Pk1) @ Pk).norm())
         max_err = max(max_err, err)
-    record("10.2", "nesting ‖(I−P_{k+1})P_k‖_F", max_err, 1e-5, max_err < 1e-5)
+    record("2", "nesting ‖(I−P_{k+1})P_k‖_F", max_err, 1e-5, max_err < 1e-5)
 
 
 # ==========================================================================
-# §10.3 分解正确性  ‖G - Σ G Π_k - G Π_⊥‖_F < 1e-6 ‖G‖_F
+# Test 3, decomposition:  ‖G - Σ G Π_k - G Π_⊥‖_F < 1e-6 ‖G‖_F
 # ==========================================================================
 def test_10_3():
     d, ranks = 40, [8, 16, 24]
@@ -96,12 +96,12 @@ def test_10_3():
     recon = sum(Gks) + G_perp
     abs_err = float((G - recon).norm())
     rel = abs_err / float(G.norm())
-    record("10.3", "decomposition rel err", rel, 1e-6, rel < 1e-6,
+    record("3", "decomposition rel err", rel, 1e-6, rel < 1e-6,
            extra={"abs_err": abs_err, "‖G‖_F": float(G.norm())})
 
 
 # ==========================================================================
-# §10.4 能量守恒  | ‖G‖² - Σ‖GΠ_k‖² - ‖GΠ_⊥‖² | < 1e-6 ‖G‖²
+# Test 4, energy conservation:  | ‖G‖² - Σ‖GΠ_k‖² - ‖GΠ_⊥‖² | < 1e-6 ‖G‖²
 # ==========================================================================
 def test_10_4():
     d, ranks = 40, [8, 16, 24]
@@ -115,15 +115,15 @@ def test_10_4():
     parts = sum(float(Gk.pow(2).sum()) for Gk in Gks) + float(G_perp.pow(2).sum())
     abs_err = abs(total_energy - parts)
     rel = abs_err / total_energy
-    # 同时校验 §3.3 恒等式 ‖G‖² = Σ‖Z_k‖² + ‖G_⊥‖²
+    # Also check the identity ‖G‖² = Σ‖Z_k‖² + ‖G_⊥‖²
     zsum = sum(float(Z.pow(2).sum()) for Z in Zs) + float(G_perp.pow(2).sum())
-    record("10.4", "energy conservation rel err", rel, 1e-6, rel < 1e-6,
+    record("4", "energy conservation rel err", rel, 1e-6, rel < 1e-6,
            extra={"‖G‖²": total_energy, "Σ‖Z_k‖²+‖G⊥‖²": zsum,
                   "Z-identity_rel": abs(total_energy - zsum) / total_energy})
 
 
 # ==========================================================================
-# §10.5 Gauge invariance: U^[k] -> U^[k] O_k 不改变 P_j / 目标 / 重构梯度
+# Test 5, gauge invariance: U^[k] -> U^[k] O_k changes neither P_j, the objective, nor the reconstructed gradient
 # ==========================================================================
 def test_10_5():
     d, ranks = 40, [8, 16, 24]
@@ -134,7 +134,7 @@ def test_10_5():
     g = torch.Generator().manual_seed(SEED + 3)
     G = torch.randn(m, d, generator=g)
 
-    # 各块右乘随机正交 O_k
+    # Right-multiply each block by a random orthogonal O_k
     U2 = U.clone()
     for k in range(K):
         s = slices[k]
@@ -143,31 +143,31 @@ def test_10_5():
         Ok, _ = torch.linalg.qr(A)
         U2[:, s] = U[:, s] @ Ok
 
-    # (a) 累计投影 P_j 不变
+    # (a) the cumulative projectors P_j are unchanged
     max_P = 0.0
     for j in range(1, K + 1):
         P1 = geo.cumulative_projection(U, ranks, j)
         P2 = geo.cumulative_projection(U2, ranks, j)
         max_P = max(max_P, float((P1 - P2).norm()))
-    # (b) 旗目标 Φ 不变 (用 A_j = C 作占位)
+    # (b) the flag objective Φ is unchanged (with the placeholder A_j = C)
     C = (G.t() @ G)
     A_list = [C for _ in range(K)]
     phi1 = float(geo.flag_objective(U, A_list, slices))
     phi2 = float(geo.flag_objective(U2, A_list, slices))
-    # (c) 重构梯度 Σ G Π_k 不变
+    # (c) the reconstructed gradient Σ G Π_k is unchanged
     _, Gk1, gp1 = geo.decompose_gradient(G, U, slices)
     _, Gk2, gp2 = geo.decompose_gradient(G, U2, slices)
     recon_diff = float((sum(Gk1) + gp1 - (sum(Gk2) + gp2)).norm())
 
     worst = max(max_P, abs(phi1 - phi2), recon_diff)
-    record("10.5", "gauge invariance (max Δ P_j/Φ/recon)", worst, 1e-10, worst < 1e-10,
+    record("5", "gauge invariance (max Δ P_j/Φ/recon)", worst, 1e-10, worst < 1e-10,
            extra={"ΔP_max": max_P, "ΔΦ": abs(phi1 - phi2), "Δrecon": recon_diff})
 
 
 # ==========================================================================
-# §10.6 水平投影: 水平梯度与垂直空间正交
-# 垂直空间 = {U B : B 块对角反对称... } 实际检验 U^T H_hor 的块对角部分为 0
-# 且 sym(U^T H_hor) = 0 (Stiefel 切空间条件)
+# Test 6, horizontal projection: the horizontal gradient is orthogonal to the vertical space
+# Vertical space = {U B : B block-diagonal and skew-symmetric}; we check that the block-diagonal part of U^T H_hor is 0
+# and that sym(U^T H_hor) = 0 (the Stiefel tangent condition)
 # ==========================================================================
 def test_10_6():
     d, ranks = 40, [8, 16, 24]
@@ -177,18 +177,18 @@ def test_10_6():
     H = torch.randn(d, ranks[-1], generator=g)
     H_hor = geo.horizontal_gradient(U, H, slices)
     UtH = U.t() @ H_hor
-    # Stiefel 条件: sym(U^T H_hor) = 0
+    # Stiefel condition: sym(U^T H_hor) = 0
     sym_err = float(geo.sym(UtH).norm())
-    # 水平条件: 块对角部分 = 0 (无块内旋转分量)
+    # Horizontal condition: zero block-diagonal part (no within-block rotation)
     blk = geo.blkdiag_part(UtH, slices)
     blk_err = float(blk.norm())
     worst = max(sym_err, blk_err)
-    record("10.6", "horizontal ⟂ vertical (sym & blkdiag)", worst, 1e-10, worst < 1e-10,
+    record("6", "horizontal ⟂ vertical (sym & blkdiag)", worst, 1e-10, worst < 1e-10,
            extra={"‖sym(UᵀH_hor)‖": sym_err, "‖blkdiag(UᵀH_hor)‖": blk_err})
 
 
 # ==========================================================================
-# §10.7 Retraction: retraction 后 U_new^T U_new = I
+# Test 7, retraction: U_new^T U_new = I after the retraction
 # ==========================================================================
 def test_10_7():
     d, ranks = 40, [8, 16, 24]
@@ -200,12 +200,12 @@ def test_10_7():
     U_new = geo.qr_retraction(U, 1e-2 * H_hor)
     R = ranks[-1]
     err = float((U_new.t() @ U_new - torch.eye(R)).norm())
-    record("10.7", "retraction orthonormality", err, 1e-5, err < 1e-5)
+    record("7", "retraction orthonormality", err, 1e-5, err < 1e-5)
 
 
 # ==========================================================================
-# §10.8 Transport: U_new = U 时 transport 退化为恒等
-# Procrustes(U, U) = I, 且 M -> M O^T = M
+# Test 8, transport: for U_new = U the transport reduces to the identity
+# Procrustes(U, U) = I, and M -> M O^T = M
 # ==========================================================================
 def test_10_8():
     d, ranks = 40, [8, 16, 24]
@@ -219,12 +219,12 @@ def test_10_8():
         q = s.stop - s.start
         err = float((O - torch.eye(q)).norm())
         max_err = max(max_err, err)
-    record("10.8", "transport degenerates to identity", max_err, 1e-10, max_err < 1e-10)
+    record("8", "transport degenerates to identity", max_err, 1e-10, max_err < 1e-10)
 
 
 # ==========================================================================
-# §10.9 单层退化: K=1 STRATA == Single-Grassmann (逐步轨迹)
-# 这是 anchor_4 的基础版; anchor_4 独立成 test_anchor4 报更严阈值
+# Test 9, one level: STRATA with K=1 equals Single-Grassmann (step-by-step trajectory)
+# test_anchor4 repeats this check with stricter thresholds, more shapes, and more steps
 # ==========================================================================
 def test_10_9():
     d, m, R = 40, 30, 12
@@ -253,11 +253,11 @@ def test_10_9():
         with torch.no_grad():
             diff = float((W1 - W2).abs().max())
         max_diff = max(max_diff, diff)
-    record("10.9", "K=1 ≡ Single-Grassmann (max|ΔW|, 60 steps)", max_diff, 1e-6, max_diff < 1e-6)
+    record("9", "K=1 ≡ Single-Grassmann (max|ΔW|, 60 steps)", max_diff, 1e-6, max_diff < 1e-6)
 
 
 # ==========================================================================
-# §10.10 全秩退化: R=d 时 Π_⊥ = 0
+# Test 10, full rank: Π_⊥ = 0 when R = d
 # ==========================================================================
 def test_10_10():
     d = 24
@@ -265,11 +265,11 @@ def test_10_10():
     U = make_flag_basis(d, ranks)
     Pi_perp = geo.residual_projection(U)
     err = float(Pi_perp.norm())
-    record("10.10", "full-rank Π_⊥ = 0", err, 1e-10, err < 1e-10)
+    record("10", "full-rank Π_⊥ = 0", err, 1e-10, err < 1e-10)
 
 
 # ==========================================================================
-# §10.11 有限差分: 旗目标 Riemannian 方向导数 vs 有限差分
+# Test 11, finite differences: Riemannian directional derivative of the flag objective vs. finite differences
 # ==========================================================================
 def test_10_11():
     d, ranks = 40, [8, 16, 24]
@@ -277,20 +277,20 @@ def test_10_11():
     slices = geo.block_slices(ranks)
     K = len(ranks)
     g = torch.Generator().manual_seed(SEED + 6)
-    # 构造对称正定 A_j
+    # Construct symmetric positive definite A_j
     B = torch.randn(d, d, generator=g)
     C = B @ B.t() / d
     A_list = [C for _ in range(K)]
 
-    # 环境梯度 -> 水平梯度 (Riemannian grad)
+    # Euclidean gradient -> horizontal gradient (Riemannian gradient)
     H = geo.flag_ambient_gradient(U, A_list, slices)
     H_hor = geo.horizontal_gradient(U, H, slices)
 
-    # 沿 H_hor 方向的解析方向导数 = <grad Φ, H_hor> = <H_hor, H_hor>
-    # (因为 H_hor 是 Φ 的 Riemannian 梯度, ambient grad 内积在切空间上 = ‖grad‖²)
+    # Analytic directional derivative along H_hor = <grad Φ, H_hor> = <H_hor, H_hor>
+    # (H_hor is the Riemannian gradient of Φ, so the ambient inner product on the tangent space equals ‖grad‖²)
     analytic = float((H_hor * H_hor).sum())
 
-    # 有限差分: (Φ(Retr(U, ε V)) - Φ(Retr(U, -ε V))) / 2ε, V = H_hor
+    # Finite difference: (Φ(Retr(U, ε V)) - Φ(Retr(U, -ε V))) / 2ε, V = H_hor
     eps_fd = 1e-6
     Up = geo.qr_retraction(U, eps_fd * H_hor)
     Um = geo.qr_retraction(U, -eps_fd * H_hor)
@@ -299,37 +299,37 @@ def test_10_11():
     fd = (phi_p - phi_m) / (2 * eps_fd)
 
     rel = abs(analytic - fd) / (abs(analytic) + 1e-12)
-    record("10.11", "finite-diff vs Riemannian deriv (rel)", rel, 1e-4, rel < 1e-4,
+    record("11", "finite-diff vs Riemannian deriv (rel)", rel, 1e-4, rel < 1e-4,
            extra={"analytic": analytic, "finite_diff": fd})
 
 
 # ==========================================================================
-# §10.12 synthetic 理论测试 (对照 Theorem 1/4/5/11)
+# Test 12, synthetic checks of the theory (paper Theorems 4.2 and 4.11, Appendix B.2)
 # ==========================================================================
 def test_10_12():
     detail = {}
     passed_all = True
 
-    # ---- (a) 共享特征基下全局最优旗 = 按累计收益分块 (Theorem 1) ----
+    # ---- (a) With a shared eigenbasis, the optimal flag assigns directions by their cumulative scores (Theorem 4.2) ----
     d = 30
     ranks = [3, 6, 10]
     K = len(ranks)
     slices = geo.block_slices(ranks)
     omegas = [1.0, 1.0, 1.0]
     g = torch.Generator().manual_seed(SEED + 7)
-    # 共同特征基 V, 各 C_k = V diag(λ_k) V^T, 交换
+    # Shared eigenbasis V, C_k = V diag(λ_k) V^T, so the C_k commute
     A = torch.randn(d, d, generator=g)
     V, _ = torch.linalg.qr(A)
-    # 构造 λ: 让 s_{j,i}=Σ_{k>=j} ω_k λ_{k,i} 的排序稳定, 内层核心方向收益最高
-    base = torch.linspace(10, 1, d)  # 递减, 前几个方向能量最高
+    # Choose λ so that the order of the scores s_{j,i} = Σ_{k>=j} ω_k λ_{k,i} is stable and the inner core scores highest
+    base = torch.linspace(10, 1, d)  # decreasing: the first directions carry the most energy
     lams = [base * (1.0 + 0.1 * k) for k in range(K)]
     Cs = [V @ torch.diag(lams[k]) @ V.t() for k in range(K)]
 
-    # 理论最优旗: 按 s_{j,i} 分块, 内层取收益最高方向
-    # 累计收益 s_{j,i} = Σ_{k>=j} ω_k λ_{k,i}; 对每个 i 相同排序 (因 λ 单调)
-    # => 最优旗前 r_1 = top-3 方向, 依次嵌套
+    # Optimal flag in theory: blocks follow the scores s_{j,i}, and the inner blocks take the highest-scoring directions
+    # Cumulative scores s_{j,i} = Σ_{k>=j} ω_k λ_{k,i}; the order over i is the same for every j (λ is monotone)
+    # => the first block (r_1 columns) of the optimal flag holds the top-3 directions, and the blocks are nested in order
     U_star = V[:, :ranks[-1]].contiguous()
-    # 数值优化: 从随机初始跑 Riemannian ascent, 应收敛到 span(V[:, :R]) 且分块正确
+    # Numerical optimization: Riemannian ascent from a random start should reach span(V[:, :R]) with the right blocks
     U = make_flag_basis(d, ranks, seed=SEED + 8)
     for _ in range(4000):
         A_list = []
@@ -341,7 +341,7 @@ def test_10_12():
         H = geo.flag_ambient_gradient(U, A_list, slices)
         H_hor = geo.horizontal_gradient(U, H, slices)
         U = geo.qr_retraction(U, 5e-3 * H_hor)
-    # 比较收敛旗与理论最优旗的每层累计子空间 (principal angle)
+    # Compare each cumulative subspace of the converged flag with the optimal one (principal angles)
     max_angle = 0.0
     for k in range(K):
         ang = diag.principal_angles(U[:, :ranks[k]], U_star[:, :ranks[k]])
@@ -350,13 +350,13 @@ def test_10_12():
     a_pass = max_angle < 1e-2
     passed_all &= a_pass
 
-    # ---- (b) 非最优临界点有负曲率方向 (strict saddle, Theorem 4) ----
-    # 构造: 把低收益方向放内层 block1, 高收益方向放外层 block3 => 精确临界点(一阶=0)
-    # 但按 Thm4 该点为 strict saddle: 沿"交换内/外层方向"的两维旋转测地线, Φ 有正二阶曲率
-    # (对最大化 Φ 而言二阶正曲率 = 存在上升方向, 等价于 -Φ 的负曲率)。
+    # ---- (b) A non-optimal critical point has an ascent direction (strict saddle; cf. Appendix B.2, "Hessian at a critical point") ----
+    # Construction: a low-score direction in the inner block 1 and a high-score direction in the outer block 3 => an exact critical point (zero gradient)
+    # It is a strict saddle: along the geodesic that rotates the swapped inner and outer directions into each other, Φ has positive curvature
+    # (for maximizing Φ, positive second-order curvature means an ascent direction, i.e., negative curvature of -Φ).
     U_bad = V[:, :ranks[-1]].clone()
     perm = list(range(ranks[-1]))
-    perm[0], perm[ranks[-1] - 1] = perm[ranks[-1] - 1], perm[0]  # 内层含低收益 v_{R-1}, 外层含高收益 v_0
+    perm[0], perm[ranks[-1] - 1] = perm[ranks[-1] - 1], perm[0]  # the inner block holds the low-score v_{R-1}, the outer block the high-score v_0
     U_bad = U_bad[:, perm].contiguous()
     A_list = []
     for j in range(K):
@@ -365,12 +365,12 @@ def test_10_12():
             acc = acc + omegas[k] * Cs[k]
         A_list.append(acc)
 
-    # (b1) 确认是临界点: Riemannian 梯度范数 ≈ 0
+    # (b1) Check that this is a critical point: Riemannian gradient norm ≈ 0
     H = geo.flag_ambient_gradient(U_bad, A_list, slices)
     H_hor = geo.horizontal_gradient(U_bad, H, slices)
     grad_norm = float(H_hor.norm())
 
-    # (b2) 二阶曲率: 沿内层列0 与外层列(R-1)的 2D 旋转测地线, 有限差分二阶导
+    # (b2) Second-order curvature: finite-difference second derivative along the 2-D rotation geodesic of inner column 0 and outer column R-1
     c0 = U_bad[:, 0].clone()
     cl = U_bad[:, ranks[-1] - 1].clone()
 
@@ -385,12 +385,12 @@ def test_10_12():
     curvature = (phi_p - 2 * phi_0 + phi_m) / (h * h)  # d²Φ/dα² at α=0
     detail["b_saddle_grad_norm"] = grad_norm
     detail["b_second_deriv_curvature"] = curvature
-    # strict saddle: 临界(grad≈0) 且沿交换测地线正二阶曲率(可上升脱离)
+    # Strict saddle: critical (grad ≈ 0) with positive curvature along the swap geodesic (so ascent can escape)
     b_pass = (grad_norm < 1e-6) and (curvature > 1e-3)
     passed_all &= b_pass
 
-    # ---- (c) 误差随 ε/Δ 缩放 (Theorem 2/5) ----
-    # 近交换: C_k = C̄_k + ε E, 最优旗偏移 ~ O(ε/Δ)
+    # ---- (c) The error scales with ε/Δ (cf. Appendix B.2, "Residual Davis-Kahan bound") ----
+    # Nearly commuting: C_k = C̄_k + ε E; the optimal flag moves by O(ε/Δ)
     d2 = 20
     ranks2 = [4, 8]
     slices2 = geo.block_slices(ranks2)
@@ -422,14 +422,14 @@ def test_10_12():
         Cs_pert = [Cbar[k] + ev * E for k in range(2)]
         U_p = solve_flag(Cs_pert, ranks2, slices2)
         offsets.append(math.sqrt(diag.flag_distance_sq(U_p, U_ref, ranks2)))
-    # 检验单调递增 (偏移随 ε 增大)
+    # Check that the shift increases monotonically with ε
     mono = all(offsets[i] <= offsets[i + 1] + 1e-3 for i in range(len(offsets) - 1))
     detail["c_offsets_by_eps"] = {str(e): o for e, o in zip(eps_list, offsets)}
     c_pass = mono
     passed_all &= c_pass
 
-    # ---- (d) tracking error 随 drift 增大 (Theorem 11) ----
-    # 旋转真实旗, drift 越大, 在线单步跟踪残差越大
+    # ---- (d) The tracking error grows with the drift (Theorem 4.11) ----
+    # Rotate the true flag: the larger the drift, the larger the residual after one online step
     d3 = 20
     ranks3 = [4, 8]
     slices3 = geo.block_slices(ranks3)
@@ -439,12 +439,12 @@ def test_10_12():
     track_errs = []
     drift_list = [0.02, 0.05, 0.1, 0.2]
     for dr in drift_list:
-        # 目标旗 = Vc 前 R 列; 施加旋转生成器强度 dr
+        # Target flag = first R columns of Vc; apply a rotation generator of strength dr
         gen = torch.randn(d3, d3, generator=g3); gen = gen - gen.t()
         Rot = torch.linalg.matrix_exp(dr * gen / gen.norm())
         Vc2 = Rot @ Vc
         U_star_t = Vc2[:, :ranks3[-1]].contiguous()
-        # 当前在线旗 = 上一时刻最优 (Vc), 单步 Riemannian 更新后测与新最优距离
+        # Current online flag = the previous optimum (Vc); measure the distance to the new optimum after one Riemannian step
         C_new = [Vc2 @ torch.diag(lam_c) @ Vc2.t() for _ in range(2)]
         U_cur = Vc[:, :ranks3[-1]].contiguous()
         Al = []
@@ -463,18 +463,18 @@ def test_10_12():
     d_pass = mono_d
     passed_all &= d_pass
 
-    measured_str = (f"T1_angle={max_angle:.2e}, saddle_curv={curvature:.2e}, "
+    measured_str = (f"flag_angle={max_angle:.2e}, saddle_curv={curvature:.2e}, "
                     f"eps_mono={mono}, drift_mono={mono_d}")
-    record("10.12", "synthetic theory (T1 optimal flag / saddle / ε-scale / drift)",
+    record("12", "synthetic theory (optimal flag / saddle / ε-scaling / drift)",
            measured_str, "all 4 sub-tests pass", passed_all, extra=detail)
 
 
 # ==========================================================================
-# anchor_4 (§10.9 强化): K=1 STRATA 与 Single-Grassmann 逐步一致 < 1e-6
-# 独立成一个 test, 多矩阵形状 + 更长步数
+# test_anchor4 (stronger version of Test 9): K=1 STRATA and Single-Grassmann agree step by step to < 1e-6
+# A separate test with several matrix shapes and more steps
 # ==========================================================================
 def test_anchor4():
-    shapes = [(30, 40), (50, 20), (40, 40)]  # 右旗/左旗/方阵
+    shapes = [(30, 40), (50, 20), (40, 40)]  # right-side flag / left-side flag / square
     R = 10
     max_diff_all = 0.0
     per_shape = {}
@@ -501,7 +501,7 @@ def test_anchor4():
                 sh_max = max(sh_max, float((W1 - W2).abs().max()))
         per_shape[f"{m}x{n}"] = sh_max
         max_diff_all = max(max_diff_all, sh_max)
-    record("anchor_4", "K=1 STRATA ≡ Single-Grassmann trajectory (max|ΔW|, 100 steps, 3 shapes)",
+    record("13", "K=1 STRATA ≡ Single-Grassmann trajectory (max|ΔW|, 100 steps, 3 shapes)",
            max_diff_all, 1e-6, max_diff_all < 1e-6, extra=per_shape)
 
 
@@ -511,7 +511,7 @@ def main():
              test_10_7, test_10_8, test_10_9, test_10_10, test_10_11, test_10_12,
              test_anchor4]
     print("=" * 70)
-    print("STRATA §10 数值单元测试 (anchor_1) + anchor_4")
+    print("STRATA numerical checks: 12 unit tests and the K=1 equivalence test")
     print(f"torch {torch.__version__}, dtype {torch.get_default_dtype()}, seed {SEED}")
     print("=" * 70)
     for tfn in tests:
@@ -528,13 +528,13 @@ def main():
     n_pass = sum(1 for r in RESULTS if r["passed"])
     n_total = len(RESULTS)
     print("=" * 70)
-    print(f"总计: {n_pass}/{n_total} 通过")
+    print(f"Total: {n_pass}/{n_total} passed")
     print("=" * 70)
 
     report = {
         "project_id": "manifoldstrata",
         "phase": "IMPL+UNITTEST",
-        "anchor": ["H0.anchor_1", "H0.anchor_4"],
+        "checks": ["tests 1-12: unit tests", "test 13: K=1 trajectory equivalence"],
         "timestamp": datetime.now(JST).isoformat(),
         "torch_version": torch.__version__,
         "dtype": str(torch.get_default_dtype()),
@@ -547,7 +547,7 @@ def main():
     out = os.path.join(os.path.dirname(os.path.abspath(__file__)), "unittest_report.json")
     with open(out, "w") as f:
         json.dump(report, f, indent=2, ensure_ascii=False)
-    print(f"报告写入: {out}")
+    print(f"Report written to: {out}")
     return 0 if n_pass == n_total else 1
 
 

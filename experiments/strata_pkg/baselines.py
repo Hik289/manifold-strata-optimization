@@ -1,12 +1,12 @@
-"""Baseline optimizers: GaLore / Single-Grassmann / Independent-Grassmann。
+"""Baseline optimizers: GaLore, Single-Grassmann, and Independent-Grassmann.
 
-设计目标 (README §3.12 状态预算): 与 STRATA 在 matched max rank R + matched
-optimizer-state budget 下公平对比。
+Design goal (state budget, paper Eq. (10)): a fair comparison with STRATA at a matched maximum rank R and a matched
+optimizer-state budget.
 
-- SingleGrassmannAdamW: 单一子空间 U ∈ Gr(R,d), 低维 AdamW 状态, 在线 Riemannian
-  子空间更新 (等价于 STRATA K=1)。独立代码路径, 用于 anchor_4 逐步等价校验。
-- GaLore: 官方语义 —— 梯度低秩投影 G U, 低维 Adam, 周期 SVD 刷新投影 (Zhao et al. 2024)。
-- IndependentGrassmannAdamW: K 个独立子空间 (无嵌套约束), 总秩 = R, 各自 Adam 状态。
+- SingleGrassmannAdamW: one subspace U ∈ Gr(R,d) with low-dimensional AdamW state and online Riemannian
+  subspace updates (equivalent to STRATA with K=1). A separate code path, checked against STRATA step by step.
+- GaLore: official semantics, i.e., low-rank gradient projection G U, low-dimensional Adam, and periodic SVD refresh of the projection (Zhao et al. 2024).
+- IndependentGrassmannAdamW: K independent subspaces (no nesting constraint) with total rank R, each with its own Adam state.
 """
 
 from __future__ import annotations
@@ -21,14 +21,14 @@ from .strata_adamw import _init_flag_basis, _orthonormal_sketch, _as_matrix, _Sh
 
 
 # =========================================================================== #
-# Single-Grassmann (STRATA K=1 的配对独立实现) —— anchor_4 校验对象
+# Single-Grassmann (a separate implementation of STRATA with K=1, checked against it step by step)
 # =========================================================================== #
 class SingleGrassmannAdamW(Optimizer):
-    """单一 Grassmann 子空间 AdamW。
+    """AdamW in a single Grassmann subspace.
 
-    与 K=1 STRATA 完全对应 (README §10.9)。为保证 anchor_4 逐步等价:
-    - init RNG 逻辑与 STRATA._init_matrix_state 一致 (同 seed_base 公式)
-    - 更新算术与 STRATA K=1 分支逐字对应
+    Corresponds exactly to STRATA with K=1. To keep the two equal step by step:
+    - the initialization RNG follows STRATA._init_matrix_state (same seed_base formula)
+    - the update arithmetic matches the K=1 branch of STRATA line by line
     """
 
     def __init__(self, params, lr=1e-3, R=64, rho=0.999, beta1=0.9, beta2=0.999,
@@ -55,8 +55,8 @@ class SingleGrassmannAdamW(Optimizer):
         state["U"] = _init_flag_basis(d, R, gU, dtype, device)
         state["M"] = torch.zeros(work_rows, R, dtype=dtype, device=device)
         state["V"] = torch.zeros(work_rows, R, dtype=dtype, device=device)
-        state["c_M"] = 0   # M bias-correction counter (transport 保留, 不重置)
-        state["c_V"] = 0   # V bias-correction counter (每 subspace update 重置)
+        state["c_M"] = 0   # M bias-correction counter (kept by the transport, never reset)
+        state["c_V"] = 0   # V bias-correction counter (reset at every subspace update)
         s = min(d, R + p)
         state["Omega"] = _orthonormal_sketch(d, s, gO, dtype, device)
         state["Y"] = torch.zeros(d, s, dtype=dtype, device=device)
@@ -75,7 +75,7 @@ class SingleGrassmannAdamW(Optimizer):
         C_Omega = work.t() @ Gw_Omega
         state["Y"] = rho * state["Y"] + (1.0 - rho) * C_Omega
 
-        # 低维 AdamW
+        # Low-dimensional AdamW
         Z = work @ U
         state["M"] = b1 * state["M"] + (1.0 - b1) * Z
         state["V"] = b2 * state["V"] + (1.0 - b2) * (Z * Z)
@@ -86,12 +86,12 @@ class SingleGrassmannAdamW(Optimizer):
         H = Mhat / (torch.sqrt(Vhat) + eps)
         D = a * (H @ U.t())
 
-        # 残差
+        # Residual
         G_perp = work - (work @ U) @ U.t()
         denom = torch.linalg.norm(G_perp) / (mw * d) ** 0.5 + eps
         D = D + a_perp * (G_perp / denom)
 
-        # 子空间更新 (单块 = 整个 Grassmann)
+        # Subspace update (a single block, i.e., the whole Grassmannian)
         if state["t"] % group["tau"] == 0:
             slices = [slice(0, group["R"])]
             CU = geo.nystrom_apply(state["Y"], state["Omega"], U, group["gamma"])
@@ -102,7 +102,7 @@ class SingleGrassmannAdamW(Optimizer):
             state["U"] = U_bar @ O
             state["M"] = state["M"] @ O.t()
             state["V"] = torch.zeros_like(state["V"])
-            state["c_V"] = 0   # 仅 V counter 重置; c_M 保留
+            state["c_V"] = 0   # only the V counter is reset; c_M is kept
 
         state["t"] += 1
         return D.t().contiguous() if transposed else D
@@ -134,14 +134,14 @@ class SingleGrassmannAdamW(Optimizer):
 
 
 # =========================================================================== #
-# GaLore (官方语义: 低秩投影 + 周期 SVD 刷新)
+# GaLore (official semantics: low-rank projection with periodic SVD refresh)
 # =========================================================================== #
 class GaLoreAdamW(Optimizer):
-    """GaLore (Zhao et al., ICML 2024) 官方语义。
+    """GaLore (Zhao et al., ICML 2024) with its official semantics.
 
-    每 tau 步用梯度 SVD 刷新投影 P (取 top-R 左/右奇异向量);
-    低维空间 R_t = P^T G, 在 R_t 上跑 Adam, 更新投回全空间 P @ update。
-    scale 系数按官方默认。
+    Every tau steps, the projection P is refreshed from an SVD of the gradient (top-R left or right singular vectors);
+    Adam runs on the low-dimensional R_t = P^T G, and the update is projected back to the full space as P @ update.
+    The scale factor follows the official default.
     """
 
     def __init__(self, params, lr=1e-3, R=64, tau=200, scale=1.0, beta1=0.9,
@@ -151,14 +151,14 @@ class GaLoreAdamW(Optimizer):
         super().__init__(params, defaults)
 
     def _get_proj(self, G, R):
-        # 官方 GaLore: 在较小一侧投影。返回 (P, side) side='right' 用 G@P, 'left' 用 P^T@G
+        # As in official GaLore, project on the smaller side. Returns (P, side): side='right' uses G@P, 'left' uses P^T@G
         m, n = G.shape
         U, S, Vh = torch.linalg.svd(G, full_matrices=False)
         if m >= n:
-            # 右投影 P = V[:, :R] (n x R), 低维 = G @ P (m x R)
+            # Right projection P = V[:, :R] (n x R), low-dimensional G @ P (m x R)
             return Vh[:R, :].t().contiguous(), "right"
         else:
-            # 左投影 P = U[:, :R] (m x R), 低维 = P^T @ G (R x n)
+            # Left projection P = U[:, :R] (m x R), low-dimensional P^T @ G (R x n)
             return U[:, :R].contiguous(), "left"
 
     def _update(self, state, G, group):
@@ -210,13 +210,13 @@ class GaLoreAdamW(Optimizer):
 
 
 # =========================================================================== #
-# Independent-Grassmann (K 个独立子空间, 无嵌套约束, 总秩 = R)
+# Independent-Grassmann (K independent subspaces, no nesting constraint, total rank R)
 # =========================================================================== #
 class IndependentGrassmannAdamW(Optimizer):
-    """K 个互相独立的 Grassmann 子空间, 各秩 q_k, Σ q_k = R (matched 总秩预算)。
+    """K mutually independent Grassmann subspaces of ranks q_k with Σ q_k = R (matched total rank).
 
-    与 STRATA 的区别: 不强制 U_1 ⊂ U_2 ⊂ ... 嵌套 (无块拼接的正交约束),
-    每个子空间独立在线更新自身协方差方向。用于 A2 消融的正确性前提。
+    Unlike STRATA, the subspaces are not nested (U_1 ⊂ U_2 ⊂ ... is not enforced, and the blocks need not be orthogonal);
+    each subspace tracks its own covariance directions online. This is the non-nested control of the paper.
     """
 
     def __init__(self, params, lr=1e-3, ranks=(16, 32, 64), rhos=(0.999, 0.99, 0.9),
@@ -224,7 +224,7 @@ class IndependentGrassmannAdamW(Optimizer):
                  gamma=1e-6, p=8, eps=1e-6, weight_decay=0.0, seed=42, adam_betas=(0.9, 0.999)):
         cum = list(ranks)
         K = len(cum)
-        qs = [cum[0]] + [cum[k] - cum[k - 1] for k in range(1, K)]  # 各独立块秩
+        qs = [cum[0]] + [cum[k] - cum[k - 1] for k in range(1, K)]  # rank of each independent block
         if beta1s is None:
             beta1s = [0.9] * K
         if beta2s is None:
@@ -304,7 +304,7 @@ class IndependentGrassmannAdamW(Optimizer):
                 state["U"][k] = U_bar @ O
                 state["M"][k] = state["M"][k] @ O.t()
                 state["V"][k] = torch.zeros_like(state["V"][k])
-                state["c_V"][k] = 0   # 仅 V counter 重置
+                state["c_V"][k] = 0   # only the V counter is reset
         # Residual must use the true union projector: independent bases overlap.
         # U_res is the old union basis, matching the block coordinates above.
         G_perp = work - (work @ U_res) @ U_res.t()
@@ -343,7 +343,7 @@ class IndependentGrassmannAdamW(Optimizer):
 
 
 # =========================================================================== #
-# 共享: 标准 AdamW (1D/bias/norm 分支)
+# Shared: standard AdamW (branch for 1D/bias/norm parameters)
 # =========================================================================== #
 def _std_adamw(state, p_tensor, grad, lr, wd, eps, b1, b2):
     if "exp_avg" not in state:

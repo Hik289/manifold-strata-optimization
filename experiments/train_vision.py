@@ -1,7 +1,7 @@
-"""CNN(ResNet-18)/MLP benchmark: CIFAR-10/100 + MNIST/Fashion-MNIST。
+"""Earlier CNN (ResNet-18) and MLP benchmark: CIFAR-10/100 and MNIST/Fashion-MNIST.
 
-conv-2D 化在 optimizer 内 (见 strata_pkg)。复用 train.py 的 build_optimizer +
-collect_strata_diagnostics (全轨迹 δ_nest)。judge: 末端 100ep 均值 test_acc。
+Convolutions are reshaped to matrices inside the optimizer (see strata_pkg). Reuses build_optimizer and
+collect_strata_diagnostics of train.py (δ_nest along the trajectory). Metric: mean test accuracy over the last 100 epochs.
 """
 
 from __future__ import annotations
@@ -130,7 +130,7 @@ def main():
     meta = {
         "project_id": "manifoldstrata", "phase": "RUNNING-wave3-cnnmlp",
         "method": args.method, "task": f"{args.dataset} / {dmeta['kind'].upper()}",
-        "conv2d_note": "4D conv reshape 到 2D [out,in*kh*kw] 走旗分支 (implementation 约定, 全方法一致)",
+        "conv2d_note": "4D conv kernels are reshaped to 2D [out,in*kh*kw] for the flag branch (same in all methods)",
         "n_params": n_params, "opt_meta": opt_meta, "config": vars(args),
         "state_budget": budget, "timestamp_start": datetime.now(JST).isoformat(),
         "torch": torch.__version__, "gpu": torch.cuda.get_device_name(0) if device == "cuda" else "cpu",
@@ -160,7 +160,7 @@ def main():
                 out = model(x)
                 loss = criterion(out, y)
                 loss.backward()
-                gn = torch.nn.utils.clip_grad_norm_(model.parameters(), 1e9)  # 只测不裁
+                gn = torch.nn.utils.clip_grad_norm_(model.parameters(), 1e9)  # measure only, no clipping
                 optimizer.step()
                 tls += loss.item() * x.size(0); tn += x.size(0)
                 gnsum += float(gn); gncnt += 1
