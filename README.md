@@ -81,7 +81,7 @@ D_t=\sum_{k=1}^{K}a_k\,\frac{\widehat M_k}{\sqrt{\widehat V_k}+\epsilon}\,U^{[k]
 W_{t+1}=(1-\eta_t\lambda)\,W_t-\eta_t D_t .
 ```
 
-For $`W\in\mathbb R^{m\times d}`$ with $`d\le m`$, STRATA stores $`2mR+dR+2d\sum_k s_k`$ numbers for the moments, the flag, and the sketches with their probes, where $`s_k=\min(d,r_k+p)`$, against $`2md`$ for AdamW. With ranks $`(16,32,64)`$ and $`p=8`$, the ratio is $`0.10`$ for a $`4096\times1024`$ matrix but $`1.81`$ for a $`128\times128`$ matrix, so all results report the state measured from checkpoints.
+For $`W\in\mathbb R^{m\times d}`$ with $`d\le m`$, STRATA stores $`2mR+dR+2d\sum_k s_k`$ numbers for the moments, the flag, and the sketches with their probes, where $`s_k=\min(d,r_k+p),`$ against $`2md`$ for AdamW. With ranks $`(16,32,64)`$ and $`p=8`$, the ratio is $`0.10`$ for a $`4096\times1024`$ matrix but $`1.81`$ for a $`128\times128`$ matrix, so all results report the state measured from checkpoints.
 
 ## Theory
 
