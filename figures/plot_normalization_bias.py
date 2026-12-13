@@ -7,8 +7,10 @@ Its mean field has the unique root (closed form of the paper's lemma)
 which tends to sigma/3 as eps -> 0.  Symmetric noise has its root at the optimum, w = 0.
 Markers: the six values of eps reported in the text; diamond: mean of the last 5000 of
 30000 simulated iterates at eps = 0.01 (9.88e-2).
-Run: python figures/plot_normalization_bias.py   (writes figures/fig_normalization_bias.pdf)
+The figure is drawn at its printed size (0.56 of the text width).
+Run: python3 plot_normalization_bias.py [OUTPUT_DIR]   (default: this folder)
 """
+import sys
 from pathlib import Path
 
 import numpy as np
@@ -16,15 +18,13 @@ import matplotlib
 
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
-from matplotlib.ticker import FixedLocator, NullFormatter
+from matplotlib.lines import Line2D
+from matplotlib.ticker import FixedLocator, NullLocator
 
-plt.rcParams.update({
-    "font.family": "DejaVu Sans", "font.size": 7, "axes.labelsize": 7,
-    "xtick.labelsize": 6.5, "ytick.labelsize": 6.5, "legend.fontsize": 6.5,
-    "axes.linewidth": 0.6, "xtick.major.width": 0.6, "ytick.major.width": 0.6,
-    "xtick.major.size": 2.5, "ytick.major.size": 2.5, "pdf.fonttype": 42,
-})
-OUT = Path(__file__).resolve().parent
+import strata_style as S
+
+S.apply()
+OUT = Path(sys.argv[1]) if len(sys.argv) > 1 else Path(__file__).resolve().parent
 SIG = 0.3
 
 
@@ -39,31 +39,30 @@ vals = root(eps_pts)
 for e, v in zip(eps_pts, vals):
     print(f"eps={e:g}: w_eps={100 * v:.2f} x 1e-2")
 
-fig, ax = plt.subplots(figsize=(3.4, 1.75))
-ax.axhline(100 * SIG / 3, color="0.55", lw=0.7, ls=(0, (1.5, 1.5)), zorder=1)
-ax.text(2.2e-4, 100 * SIG / 3 + 0.35, r"$\sigma/3$", color="0.4", fontsize=6.5, va="bottom")
-ax.plot(eps_grid, np.zeros_like(eps_grid), color="0.45", lw=1.1, ls=(0, (4, 2)), zorder=2,
-        label="symmetric noise")
-ax.plot(eps_grid, 100 * root(eps_grid), color="#0072B2", lw=1.5, zorder=3,
-        label="skewed noise (closed form)")
-ax.scatter(eps_pts, 100 * vals, s=20, color="#0072B2", edgecolor="white", linewidth=0.6,
-           zorder=4)
-ax.scatter([1e-2], [9.88], s=34, marker="D", facecolor="none", edgecolor="#D55E00",
-           linewidth=1.0, zorder=5, label="skewed noise (simulation)")
+fig, ax = plt.subplots(figsize=(3.78, 3.78 * 126.0 / 244.8))
+sym_style = dict(color=S.GRAY, lw=1.3, ls=(0, (4.0, 1.6)))
+ax.axhline(100 * SIG / 3, color=S.MUTED, lw=0.8, ls=(0, (1.0, 1.6)), zorder=1)
+ax.text(2.2e-4, 100 * SIG / 3 + 0.35, r"$\sigma/3$", color=S.MUTED, fontsize=8.2, va="bottom")
+ax.plot(eps_grid, np.zeros_like(eps_grid), zorder=2, **sym_style)
+ax.plot(eps_grid, 100 * root(eps_grid), color=S.BLUE, lw=1.9, zorder=3)
+ax.plot(eps_pts, 100 * vals, ls="none", zorder=4, **S.marker_kwargs("o", S.BLUE, 5.4))
+sim = dict(marker="D", mfc="none", mec=S.ORANGE, mew=1.3)
+ax.plot([1e-2], [9.88], ls="none", ms=7.0, zorder=5, **sim)
 ax.set_xscale("log")
 ax.xaxis.set_major_locator(FixedLocator([1e-4, 1e-3, 1e-2, 1e-1, 1, 10]))
-ax.xaxis.set_minor_formatter(NullFormatter())
+ax.xaxis.set_minor_locator(NullLocator())
 ax.set_xticklabels([r"$10^{-4}$", r"$10^{-3}$", r"$10^{-2}$", r"$10^{-1}$", r"$1$", r"$10$"])
 ax.set_xlim(5e-5, 20)
 ax.set_ylim(-0.8, 11.8)
 ax.set_yticks([0, 2, 4, 6, 8, 10])
-ax.set_xlabel(r"floor $\epsilon$", labelpad=1.5)
-ax.set_ylabel(r"stationary point ($\times10^{-2}$)", labelpad=2)
-ax.grid(True, axis="y", color="0.91", lw=0.5)
-ax.set_axisbelow(True)
-for side in ("top", "right"):
-    ax.spines[side].set_visible(False)
-ax.legend(loc="center left", frameon=False, handlelength=2.2, borderaxespad=0.2,
-          bbox_to_anchor=(0.0, 0.42))
-fig.tight_layout(pad=0.3)
-fig.savefig(OUT / "fig_normalization_bias.pdf")
+ax.set_xlabel(r"floor $\epsilon$")
+ax.set_ylabel(r"stationary point ($\times10^{-2}$)")
+handles = [Line2D([], [], **sym_style),
+           Line2D([], [], color=S.BLUE, lw=1.9, **S.marker_kwargs("o", S.BLUE, 5.0)),
+           Line2D([], [], ls="none", ms=6.2, **sim)]
+ax.legend(handles, ["symmetric noise", "skewed noise (closed form)", "skewed noise (simulation)"],
+          loc="center left", bbox_to_anchor=(0.0, 0.42), handlelength=2.4, borderaxespad=0.3)
+fig.tight_layout(pad=0.25)
+issues = S.layout_issues(fig)
+print("fig_normalization_bias:", "layout clean" if not issues else issues)
+S.save(fig, OUT / "fig_normalization_bias.pdf")
